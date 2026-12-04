@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vocab · FSRS</title>
+<style>
+:root{--bg:#f5f6fa;--fg:#1d2030;--mut:#6b7085;--card:#fff;--line:#e3e5ee;--acc:#5b5bd6;--sh:0 6px 24px rgba(30,30,60,.08)}
+@media(prefers-color-scheme:dark){:root{--bg:#14151c;--fg:#e8e9f0;--mut:#9095aa;--card:#1e2029;--line:#2c2f3b;--acc:#8b8bff;--sh:0 6px 24px rgba(0,0,0,.4)}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:640px;margin:0 auto;padding:20px 16px 40px}h1{font-size:1.25rem;margin:0}header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px}
+.pills{display:flex;gap:8px}.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.9rem}.pill b{color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:28px 24px;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;position:relative}
+.tag{position:absolute;top:12px;left:16px;font-size:.75rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.word{font-size:2.2rem;font-weight:700;margin-bottom:12px}.spk{border:none;background:none;font-size:1.3rem;cursor:pointer;vertical-align:middle}
+.back{text-align:left;width:100%;border-top:1px solid var(--line);padding-top:14px}.pos{color:var(--acc);font-style:italic;font-size:.9rem}.def{font-size:1.1rem;margin:4px 0 8px}.back ul{margin:0;padding-left:20px;color:var(--mut)}
+button{font:inherit;cursor:pointer}.primary{background:var(--acc);color:#fff;border:none;border-radius:12px;padding:10px 20px;margin-top:8px}
+kbd{font-size:.7rem;opacity:.7;margin-left:6px;border:1px solid currentColor;border-radius:4px;padding:0 4px}
+.rate{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}.r{border:none;border-radius:12px;padding:10px 4px;color:#fff;display:flex;flex-direction:column;align-items:center}.r span{font-size:.8rem;opacity:.9}
+.r1{background:#e5484d}.r2{background:#f08c00}.r3{background:#30a46c}.r4{background:#0090ff}
+.done{text-align:center;padding:40px 0}.big{font-size:3rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:24px}.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.stat b{display:block;font-size:1.3rem}.stat small{color:var(--mut)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;font-size:.9rem;color:var(--mut)}.tools button{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:6px 12px}.tools input{width:60px;padding:5px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.hint{font-size:.8rem;color:var(--mut);margin-top:12px;text-align:center}
+.pills{flex-wrap:wrap;justify-content:flex-end}select.pill{color:var(--fg);font:inherit;font-size:.9rem}
+.mc{cursor:default}.opts{display:grid;gap:8px;width:100%;margin-top:6px}.opt{text-align:left;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.opt:hover{border-color:var(--acc)}.opt kbd{margin:0 6px 0 0}
+.opt.ok{background:#30a46c;color:#fff;border-color:#30a46c}.opt.bad{background:#e5484d;color:#fff;border-color:#e5484d}.q{font-size:1.2rem;margin:14px 0}.word.sm{font-size:1.4rem;margin:4px 0 0}.res{font-weight:600}.okt{color:#30a46c}.badt{color:#e5484d}.back{margin-top:14px}
+</style></head><body><main>
+<header><h1>📚 Be Sure You Know These Words</h1><div class="pills"><select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option></select><span class="pill">Due <b id="due">0</b></span><span class="pill">New <b id="new">0</b></span></div></header>
+<section id="study"></section>
+<div class="stats"><div class="stat"><b id="sLearned">0</b><small>in review</small></div><div class="stat"><b id="sSeen">0</b><small>cards seen</small></div><div class="stat"><b id="sTom">0</b><small>due by tomorrow</small></div><div class="stat"><b id="sRet">—</b><small>retention</small></div><div class="stat"><b id="sToday">0</b><small>reviews today</small></div></div>
+<div class="tools"><label>New/day <input id="limit" type="number" min="0" max="999"></label><button id="export">Export</button><button id="import">Import</button><button id="reset">Reset progress</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<p class="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Scheduling: FSRS-5, 90% target retention</p>
+</main><script>

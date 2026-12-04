@@ -1,0 +1,55 @@
+const KEY='vocabFsrs.v1';const OPT={retention:0.9};
+let st=load();
+function blank(){return{cards:{},log:[],newLimit:30,newDay:'',newDone:0};}
+function load(){try{return Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch(e){return blank();}}
+function save(){localStorage.setItem(KEY,JSON.stringify(st));}
+const today=()=>new Date().toDateString();
+function card(w){return st.cards[w]||FSRS.newCard();}
+function newLeft(){if(st.newDay!==today()){st.newDay=today();st.newDone=0;}return Math.max(0,st.newLimit-st.newDone);}
+function queues(now){now=now||Date.now();const due=[],nw=[];WORDS.forEach(x=>{const c=st.cards[x[0]];if(!c)nw.push(x);else if(c.due<=now)due.push(x);});due.sort((a,b)=>st.cards[a[0]].due-st.cards[b[0]].due);return{due,nw:nw.slice(0,newLeft())};}
+const $=id=>document.getElementById(id);let cur=null,flipped=false,mode=localStorage.getItem('vocabFsrs.mode')||'flip',opts=[],picked=-1,t0=0,lastG=0;
+function next(){const q=queues();cur=q.due[0]||q.nw[0]||null;flipped=false;picked=-1;t0=Date.now();if(cur){const o=WORDS.filter(x=>x!==cur).sort(()=>Math.random()-.5).slice(0,3);o.push(cur);opts=o.sort(()=>Math.random()-.5);}render();}
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function render(){
+ const q=queues();$('due').textContent=q.due.length;$('new').textContent=q.nw.length;stats();
+ if(!cur){const nx=Object.values(st.cards).filter(c=>c.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
+  $('study').innerHTML='<div class="done"><div class="big">🎉</div><h2>All done for now!</h2><p>'+(nx?'Next card due in '+FSRS.fmt(nx.due-Date.now())+'.':'')+'</p></div>';
+  if(nx){clearTimeout(window._t);window._t=setTimeout(next,Math.min(nx.due-Date.now()+500,3.6e6));}return;}
+ const [w,pos,def,ex]=cur;const c=card(w);if(mode!=='flip')return renderMC(w,pos,def,ex,c);
+ let h='<div class="card" id="cardEl"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+'</div><div class="word">'+esc(w)+' <button class="spk" id="spk" title="Speak">🔊</button></div>';
+ if(flipped)h+='<div class="back"><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><ul>'+ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>';
+ else h+='<button class="primary" id="flip">Show answer <kbd>Space</kbd></button>';
+ h+='</div>';
+ if(flipped){const p=FSRS.preview(c,Date.now(),OPT);h+='<div class="rate">'+['Again','Hard','Good','Easy'].map((n,i)=>'<button class="r r'+(i+1)+'" data-g="'+(i+1)+'"><span>'+FSRS.fmt(p[i])+'</span>'+n+'<kbd>'+(i+1)+'</kbd></button>').join('')+'</div>';}
+ $('study').innerHTML=h;
+ $('spk').onclick=e=>{e.stopPropagation();speak(w);};
+ if(!flipped){$('flip').onclick=flip;$('cardEl').onclick=flip;}
+ document.querySelectorAll('.r').forEach(b=>b.onclick=()=>rate(+b.dataset.g));
+}
+function renderMC(w,pos,def,ex,c){const rev=mode==='rev',ans=picked>=0;
+ let h='<div class="card mc"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+' · '+(rev?'pick the word':'pick the definition')+'</div>'+(rev?'<div class="def q">'+esc(def)+'</div>':'<div class="word">'+esc(w)+' <button class="spk" id="spk">🔊</button></div>');
+ h+='<div class="opts">'+opts.map((o,i)=>'<button class="opt'+(ans?(o===cur?' ok':i===picked?' bad':''):'')+'" data-i="'+i+'"><kbd>'+(i+1)+'</kbd> '+esc(rev?o[0]:o[2])+'</button>').join('')+'</div>';
+ if(ans)h+='<div class="back"><div class="res '+(lastG>1?'okt':'badt')+'">'+(lastG>1?'✓ Correct':'✗ Not quite')+' — counted as '+['','Again','Hard','Good','Easy'][lastG]+'</div><div class="word sm">'+esc(w)+' <button class="spk" id="spk">🔊</button></div><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><ul>'+ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul><button class="primary" id="cont">Continue <kbd>Space</kbd></button></div>';
+ h+='</div>';$('study').innerHTML=h;const s=$('spk');if(s)s.onclick=e=>{e.stopPropagation();speak(w);};
+ if(ans)$('cont').onclick=next;else document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));}
+function pick(i){if(!cur||picked>=0||i>=opts.length)return;picked=i;const sec=(Date.now()-t0)/1000;
+ lastG=opts[i]!==cur?1:sec<4?4:sec>15?2:3;flipped=true;const w=cur[0];rate(lastG,true);if(mode==='mc'||lastG>1)speak(w);}
+function flip(){if(cur&&!flipped){flipped=true;render();}}
+function rate(g,mc){if(!cur||!flipped||(mode!=='flip'&&!mc))return;const w=cur[0],isNew=!st.cards[w],now=Date.now();const prev=card(w);
+ const r=FSRS.schedule(prev,g,now,OPT);st.cards[w]=r.card;if(isNew){newLeft();st.newDone++;}
+ st.log.push({w,g,t:now,s:prev.state});save();if(mc)render();else next();}
+function speak(w){try{const u=new SpeechSynthesisUtterance(w.replace(' / ',', '));u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+function stats(){const cs=Object.values(st.cards),now=Date.now(),t=new Date();t.setHours(24,0,0,0);
+ $('sLearned').textContent=cs.filter(c=>c.state===2).length+' / '+WORDS.length;
+ $('sSeen').textContent=cs.length;
+ $('sTom').textContent=cs.filter(c=>c.due<t.getTime()+864e5).length;
+ const rv=st.log.filter(l=>l.s===2);$('sRet').textContent=rv.length?Math.round(100*rv.filter(l=>l.g>1).length/rv.length)+'%':'—';
+ $('sToday').textContent=st.log.filter(l=>new Date(l.t).toDateString()===today()).length;}
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(mode!=='flip'){if(/^[1-4]$/.test(e.key))pick(+e.key-1);else if((e.code==='Space'||e.key==='Enter')&&picked>=0){e.preventDefault();next();}return;}if(e.code==='Space'||e.key==='Enter'){e.preventDefault();flip();}else if(/^[1-4]$/.test(e.key))rate(+e.key);});
+$('reset').onclick=()=>{if(confirm('Reset all progress?')){st=blank();save();next();}};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(st,null,1)],{type:'application/json'}));a.download='vocab-fsrs-progress.json';a.click();};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.cards)throw 0;st=Object.assign(blank(),d);save();next();alert('Progress imported.');}catch(x){alert('Not a valid progress file.');}});};
+$('limit').value=st.newLimit;$('limit').onchange=e=>{st.newLimit=Math.max(0,+e.target.value||0);save();next();};
+$('mode').value=mode;$('mode').onchange=e=>{mode=e.target.value;localStorage.setItem('vocabFsrs.mode',mode);next();};
+next();

@@ -1,0 +1,166 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vocab · FSRS</title>
+<style>
+:root{--bg:#f5f6fa;--fg:#1d2030;--mut:#6b7085;--card:#fff;--line:#e3e5ee;--acc:#5b5bd6;--sh:0 6px 24px rgba(30,30,60,.08)}
+@media(prefers-color-scheme:dark){:root{--bg:#14151c;--fg:#e8e9f0;--mut:#9095aa;--card:#1e2029;--line:#2c2f3b;--acc:#8b8bff;--sh:0 6px 24px rgba(0,0,0,.4)}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:640px;margin:0 auto;padding:20px 16px 40px}h1{font-size:1.25rem;margin:0}header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px}
+.pills{display:flex;gap:8px}.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.9rem}.pill b{color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:28px 24px;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;position:relative}
+.tag{position:absolute;top:12px;left:16px;font-size:.75rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.word{font-size:2.2rem;font-weight:700;margin-bottom:12px}.spk{border:none;background:none;font-size:1.3rem;cursor:pointer;vertical-align:middle}
+.back{text-align:left;width:100%;border-top:1px solid var(--line);padding-top:14px}.pos{color:var(--acc);font-style:italic;font-size:.9rem}.def{font-size:1.1rem;margin:4px 0 8px}.back ul{margin:0;padding-left:20px;color:var(--mut)}
+button{font:inherit;cursor:pointer}.primary{background:var(--acc);color:#fff;border:none;border-radius:12px;padding:10px 20px;margin-top:8px}
+kbd{font-size:.7rem;opacity:.7;margin-left:6px;border:1px solid currentColor;border-radius:4px;padding:0 4px}
+.rate{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}.r{border:none;border-radius:12px;padding:10px 4px;color:#fff;display:flex;flex-direction:column;align-items:center}.r span{font-size:.8rem;opacity:.9}
+.r1{background:#e5484d}.r2{background:#f08c00}.r3{background:#30a46c}.r4{background:#0090ff}
+.done{text-align:center;padding:40px 0}.big{font-size:3rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:24px}.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.stat b{display:block;font-size:1.3rem}.stat small{color:var(--mut)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;font-size:.9rem;color:var(--mut)}.tools button{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:6px 12px}.tools input{width:60px;padding:5px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.hint{font-size:.8rem;color:var(--mut);margin-top:12px;text-align:center}
+.pills{flex-wrap:wrap;justify-content:flex-end}select.pill{color:var(--fg);font:inherit;font-size:.9rem}
+.mc{cursor:default}.opts{display:grid;gap:8px;width:100%;margin-top:6px}.opt{text-align:left;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.opt:hover{border-color:var(--acc)}.opt kbd{margin:0 6px 0 0}
+.opt.ok{background:#30a46c;color:#fff;border-color:#30a46c}.opt.bad{background:#e5484d;color:#fff;border-color:#e5484d}.q{font-size:1.2rem;margin:14px 0}.word.sm{font-size:1.4rem;margin:4px 0 0}.res{font-weight:600}.okt{color:#30a46c}.badt{color:#e5484d}.back{margin-top:14px}
+</style></head><body><main>
+<header><h1>📚 Be Sure You Know These Words</h1><div class="pills"><select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option></select><span class="pill">Due <b id="due">0</b></span><span class="pill">New <b id="new">0</b></span></div></header>
+<section id="study"></section>
+<div class="stats"><div class="stat"><b id="sLearned">0</b><small>in review</small></div><div class="stat"><b id="sSeen">0</b><small>cards seen</small></div><div class="stat"><b id="sTom">0</b><small>due by tomorrow</small></div><div class="stat"><b id="sRet">—</b><small>retention</small></div><div class="stat"><b id="sToday">0</b><small>reviews today</small></div></div>
+<div class="tools"><label>New/day <input id="limit" type="number" min="0" max="999"></label><button id="export">Export</button><button id="import">Import</button><button id="reset">Reset progress</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<p class="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Scheduling: FSRS-5, 90% target retention</p>
+</main><script>
+// FSRS-5 core (default published weights)
+const FSRS=(function(){
+const W=[0.40255,1.18385,3.173,15.69105,7.1949,0.5345,1.4604,0.0046,1.54575,0.1192,1.01925,1.9395,0.11,0.29605,2.2698,0.2315,2.9898,0.51655,0.6621];
+const DECAY=-0.5,FACTOR=19/81,MIN=60e3,DAY=864e5;
+const LSTEPS=[1,10],RSTEPS=[10];
+const clampD=d=>Math.min(10,Math.max(1,d));
+const R=(t,S)=>Math.pow(1+FACTOR*t/S,DECAY);
+const ivl=(S,ret,max)=>Math.min(max,Math.max(1,Math.round(S/FACTOR*(Math.pow(ret,1/DECAY)-1))));
+const S0=g=>Math.max(0.1,W[g-1]);
+const D0=g=>clampD(W[4]-Math.exp(W[5]*(g-1))+1);
+function nextD(D,g){const dd=-W[6]*(g-3);const d2=D+dd*(10-D)/9;return clampD(W[7]*D0(4)+(1-W[7])*d2);}
+function sRecall(D,S,r,g){return S*(Math.exp(W[8])*(11-D)*Math.pow(S,-W[9])*(Math.exp(W[10]*(1-r))-1)*(g===2?W[15]:1)*(g===4?W[16]:1)+1);}
+function sForget(D,S,r){return Math.min(S,W[11]*Math.pow(D,-W[12])*(Math.pow(S+1,W[13])-1)*Math.exp(W[14]*(1-r)));}
+function sShort(S,g){return S*Math.exp(W[17]*(g-3+W[18]));}
+function newCard(){return{state:0,step:0,S:0,D:0,due:0,last:0,reps:0,lapses:0};}
+// returns {card, ivlMs, label}
+function schedule(c0,g,now,opt){
+ opt=opt||{};const ret=opt.retention||0.9,max=opt.maxIvl||36500;
+ const c={...c0};c.reps++;let ms;
+ const toReview=()=>{c.state=2;c.step=0;const d=ivl(c.S,ret,max);ms=d*DAY;return d;};
+ if(c.state===0){c.S=S0(g);c.D=D0(g);c.state=1;c.step=0;
+   if(g===1)ms=LSTEPS[0]*MIN;else if(g===2)ms=6*MIN;else if(g===3){c.step=1;ms=LSTEPS[1]*MIN;}else toReview();
+ }else{
+  const elapsed=c.last?(now-c.last)/DAY:0;
+  if(c.state===1||c.state===3){
+   c.S=sShort(c.S,g);c.D=nextD(c.D,g);
+   const steps=c.state===1?LSTEPS:RSTEPS;
+   if(g===1){c.step=0;ms=steps[0]*MIN;}
+   else if(g===2){ms=(c.step===0&&steps.length>1?(steps[0]+steps[1])/2:steps[c.step])*MIN;}
+   else if(g===3){if(c.step+1<steps.length){c.step++;ms=steps[c.step]*MIN;}else toReview();}
+   else toReview();
+  }else{
+   const r=R(Math.max(0,elapsed),c.S);const D=c.D;
+   c.D=nextD(D,g);
+   if(g===1){c.S=sForget(D,c.S,r);c.lapses++;c.state=3;c.step=0;ms=RSTEPS[0]*MIN;}
+   else{
+    const sH=sRecall(D,c.S,r,2),sG=sRecall(D,c.S,r,3),sE=sRecall(D,c.S,r,4);
+    let h=ivl(sH,ret,max),gd=ivl(sG,ret,max),e=ivl(sE,ret,max);
+    h=Math.min(h,gd);gd=Math.max(gd,h+1);e=Math.max(e,gd+1);
+    c.S=g===2?sH:g===3?sG:sE;ms=(g===2?h:g===3?gd:e)*DAY;
+   }
+  }
+ }
+ c.last=now;c.due=now+ms;return{card:c,ms};
+}
+function preview(c,now,opt){return[1,2,3,4].map(g=>schedule(c,g,now,opt).ms);}
+function fmt(ms){const m=ms/MIN;if(m<60)return Math.round(m)+'m';const h=m/60;if(h<24)return Math.round(h)+'h';const d=ms/DAY;if(d<30)return Math.round(d)+'d';if(d<365)return(d/30).toFixed(1).replace('.0','')+'mo';return(d/365).toFixed(1).replace('.0','')+'y';}
+return{W,newCard,schedule,preview,fmt,R,DAY,MIN};
+})();
+const WORDS=[
+["advantage","noun","Something that helps you be more successful than others; a benefit.",["Speaking two languages is a big advantage when looking for a job.","One advantage of online shopping is that it saves time."]],
+["advertising","noun","The business of telling people about products or services to make them want to buy them.",["The company spends millions on advertising every year.","TV advertising often targets young consumers."]],
+["affect","verb","To have an influence on someone or something; to cause a change.",["Bad weather can affect your mood.","Advertising affects what people choose to buy."]],
+["behavior","noun","The way a person or animal acts.",["Researchers study consumer behavior to understand why people buy things.","His behavior in class has improved a lot."]],
+["brand","noun","A product name made by a particular company; the image people have of that company.",["Nike is one of the most famous brands in the world.","Many shoppers stay loyal to one brand of coffee."]],
+["clear","adjective","Easy to understand, see, or hear; obvious.",["The teacher gave clear instructions.","It is clear that the ad worked: sales went up."]],
+["connect","verb","To join or link two things; to see a relationship between ideas.",["Many people connect the color red with excitement.","Connect your phone to the Wi-Fi."]],
+["consider","verb","To think carefully about something before deciding; to regard as.",["Consider the price before you buy.","Many people consider this brand the best."]],
+["consumer","noun","A person who buys goods or services for their own use.",["Consumers want good quality at a low price.","The new law protects consumers from false advertising."]],
+["culture","noun","The ideas, customs, and way of life of a group of people.",["Food is an important part of every culture.","Ads are often changed to fit the local culture."]],
+["encourage","verb","To give someone support or confidence to do something; to make something more likely.",["My parents encouraged me to study abroad.","Low prices encourage people to buy more."]],
+["energy","noun","The strength to be active; also power from sources like electricity or fuel.",["Kids have so much energy in the morning.","Solar panels produce clean energy."]],
+["environment","noun","The natural world (air, water, land); also the conditions around you.",["Plastic bags harm the environment.","A quiet environment helps me study."]],
+["increase / decrease","verb & noun","Increase: to become or make larger in number or amount. Decrease: to become or make smaller.",["The price of gas increased last month.","Sales decreased after the bad reviews.","There was a 10% increase in visitors."]],
+["invent / invention","verb / noun","Invent: to create something new that did not exist before. Invention: the new thing created (or the act of creating it).",["Alexander Graham Bell invented the telephone.","The smartphone is an amazing invention."]],
+["mind","noun","The part of a person that thinks, feels, and remembers.",["Good ads stay in your mind for a long time.","She changed her mind and bought the blue one."]],
+["opinion","noun","What you think or believe about something.",["In my opinion, the movie was too long.","The company asked customers for their opinions."]],
+["perform / performance","verb / noun","Perform: to do a task or action; to act, sing, or play for an audience. Performance: how well someone or something does; a show.",["The new phone performs well even in cold weather.","Her performance on the test was excellent."]],
+["replace","verb","To put a new or different thing in the place of another.",["I need to replace my old laptop.","In many jobs, machines have replaced workers."]],
+["represent","verb","To stand for or be a symbol of something; to act or speak for someone.",["The dove represents peace.","She represents our school at the competition."]],
+["research / study","noun & verb","Careful work to find new facts or information about a subject.",["Research shows that people remember funny ads better.","Scientists studied how music affects shoppers."]],
+["researcher","noun","A person who does careful study to discover new facts.",["Researchers asked 500 people about their shopping habits.","She works as a researcher at a university."]],
+["several","determiner / pronoun","More than two, but not many.",["I have visited Japan several times.","Several students asked the same question."]],
+["show","verb","To let someone see something; to prove or make clear.",["The study shows that sleep improves memory.","Can you show me how this works?"]],
+["specific","adjective","Exact and detailed; relating to one particular thing.",["Please give a specific example.","The ad targets a specific group: teenagers."]],
+["symbol","noun","A sign, picture, or object that represents an idea or thing.",["The heart is a symbol of love.","Apple's logo is a well-known symbol."]],
+["technology","noun","Scientific knowledge used to make machines and tools; the machines themselves.",["Technology has changed the way we shop.","Schools are using more technology in class."]],
+["traditional","adjective","Following customs or ways of doing things that have existed for a long time.",["They wore traditional clothes at the wedding.","Online ads are replacing traditional TV ads."]],
+["under pressure","phrase","Feeling stress because you must do something difficult or quickly.",["I work well under pressure.","Shoppers are under pressure to buy during big sales."]],
+["unusual","adjective","Not common; different from what is normal.",["It is unusual to see snow here in April.","The ad was memorable because it was so unusual."]]
+];
+const KEY='vocabFsrs.v1';const OPT={retention:0.9};
+let st=load();
+function blank(){return{cards:{},log:[],newLimit:30,newDay:'',newDone:0};}
+function load(){try{return Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch(e){return blank();}}
+function save(){localStorage.setItem(KEY,JSON.stringify(st));}
+const today=()=>new Date().toDateString();
+function card(w){return st.cards[w]||FSRS.newCard();}
+function newLeft(){if(st.newDay!==today()){st.newDay=today();st.newDone=0;}return Math.max(0,st.newLimit-st.newDone);}
+function queues(now){now=now||Date.now();const due=[],nw=[];WORDS.forEach(x=>{const c=st.cards[x[0]];if(!c)nw.push(x);else if(c.due<=now)due.push(x);});due.sort((a,b)=>st.cards[a[0]].due-st.cards[b[0]].due);return{due,nw:nw.slice(0,newLeft())};}
+const $=id=>document.getElementById(id);let cur=null,flipped=false,mode=localStorage.getItem('vocabFsrs.mode')||'flip',opts=[],picked=-1,t0=0,lastG=0;
+function next(){const q=queues();cur=q.due[0]||q.nw[0]||null;flipped=false;picked=-1;t0=Date.now();if(cur){const o=WORDS.filter(x=>x!==cur).sort(()=>Math.random()-.5).slice(0,3);o.push(cur);opts=o.sort(()=>Math.random()-.5);}render();}
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function render(){
+ const q=queues();$('due').textContent=q.due.length;$('new').textContent=q.nw.length;stats();
+ if(!cur){const nx=Object.values(st.cards).filter(c=>c.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
+  $('study').innerHTML='<div class="done"><div class="big">🎉</div><h2>All done for now!</h2><p>'+(nx?'Next card due in '+FSRS.fmt(nx.due-Date.now())+'.':'')+'</p></div>';
+  if(nx){clearTimeout(window._t);window._t=setTimeout(next,Math.min(nx.due-Date.now()+500,3.6e6));}return;}
+ const [w,pos,def,ex]=cur;const c=card(w);if(mode!=='flip')return renderMC(w,pos,def,ex,c);
+ let h='<div class="card" id="cardEl"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+'</div><div class="word">'+esc(w)+' <button class="spk" id="spk" title="Speak">🔊</button></div>';
+ if(flipped)h+='<div class="back"><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><ul>'+ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>';
+ else h+='<button class="primary" id="flip">Show answer <kbd>Space</kbd></button>';
+ h+='</div>';
+ if(flipped){const p=FSRS.preview(c,Date.now(),OPT);h+='<div class="rate">'+['Again','Hard','Good','Easy'].map((n,i)=>'<button class="r r'+(i+1)+'" data-g="'+(i+1)+'"><span>'+FSRS.fmt(p[i])+'</span>'+n+'<kbd>'+(i+1)+'</kbd></button>').join('')+'</div>';}
+ $('study').innerHTML=h;
+ $('spk').onclick=e=>{e.stopPropagation();speak(w);};
+ if(!flipped){$('flip').onclick=flip;$('cardEl').onclick=flip;}
+ document.querySelectorAll('.r').forEach(b=>b.onclick=()=>rate(+b.dataset.g));
+}
+function renderMC(w,pos,def,ex,c){const rev=mode==='rev',ans=picked>=0;
+ let h='<div class="card mc"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+' · '+(rev?'pick the word':'pick the definition')+'</div>'+(rev?'<div class="def q">'+esc(def)+'</div>':'<div class="word">'+esc(w)+' <button class="spk" id="spk">🔊</button></div>');
+ h+='<div class="opts">'+opts.map((o,i)=>'<button class="opt'+(ans?(o===cur?' ok':i===picked?' bad':''):'')+'" data-i="'+i+'"><kbd>'+(i+1)+'</kbd> '+esc(rev?o[0]:o[2])+'</button>').join('')+'</div>';
+ if(ans)h+='<div class="back"><div class="res '+(lastG>1?'okt':'badt')+'">'+(lastG>1?'✓ Correct':'✗ Not quite')+' — counted as '+['','Again','Hard','Good','Easy'][lastG]+'</div><div class="word sm">'+esc(w)+' <button class="spk" id="spk">🔊</button></div><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><ul>'+ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul><button class="primary" id="cont">Continue <kbd>Space</kbd></button></div>';
+ h+='</div>';$('study').innerHTML=h;const s=$('spk');if(s)s.onclick=e=>{e.stopPropagation();speak(w);};
+ if(ans)$('cont').onclick=next;else document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));}
+function pick(i){if(!cur||picked>=0||i>=opts.length)return;picked=i;const sec=(Date.now()-t0)/1000;
+ lastG=opts[i]!==cur?1:sec<4?4:sec>15?2:3;flipped=true;const w=cur[0];rate(lastG,true);if(mode==='mc'||lastG>1)speak(w);}
+function flip(){if(cur&&!flipped){flipped=true;render();}}
+function rate(g,mc){if(!cur||!flipped||(mode!=='flip'&&!mc))return;const w=cur[0],isNew=!st.cards[w],now=Date.now();const prev=card(w);
+ const r=FSRS.schedule(prev,g,now,OPT);st.cards[w]=r.card;if(isNew){newLeft();st.newDone++;}
+ st.log.push({w,g,t:now,s:prev.state});save();if(mc)render();else next();}
+function speak(w){try{const u=new SpeechSynthesisUtterance(w.replace(' / ',', '));u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+function stats(){const cs=Object.values(st.cards),now=Date.now(),t=new Date();t.setHours(24,0,0,0);
+ $('sLearned').textContent=cs.filter(c=>c.state===2).length+' / '+WORDS.length;
+ $('sSeen').textContent=cs.length;
+ $('sTom').textContent=cs.filter(c=>c.due<t.getTime()+864e5).length;
+ const rv=st.log.filter(l=>l.s===2);$('sRet').textContent=rv.length?Math.round(100*rv.filter(l=>l.g>1).length/rv.length)+'%':'—';
+ $('sToday').textContent=st.log.filter(l=>new Date(l.t).toDateString()===today()).length;}
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(mode!=='flip'){if(/^[1-4]$/.test(e.key))pick(+e.key-1);else if((e.code==='Space'||e.key==='Enter')&&picked>=0){e.preventDefault();next();}return;}if(e.code==='Space'||e.key==='Enter'){e.preventDefault();flip();}else if(/^[1-4]$/.test(e.key))rate(+e.key);});
+$('reset').onclick=()=>{if(confirm('Reset all progress?')){st=blank();save();next();}};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(st,null,1)],{type:'application/json'}));a.download='vocab-fsrs-progress.json';a.click();};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.cards)throw 0;st=Object.assign(blank(),d);save();next();alert('Progress imported.');}catch(x){alert('Not a valid progress file.');}});};
+$('limit').value=st.newLimit;$('limit').onchange=e=>{st.newLimit=Math.max(0,+e.target.value||0);save();next();};
+$('mode').value=mode;$('mode').onchange=e=>{mode=e.target.value;localStorage.setItem('vocabFsrs.mode',mode);next();};
+next();
+</script></body></html>
