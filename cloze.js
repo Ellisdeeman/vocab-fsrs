@@ -220,5 +220,41 @@ function pickCloze(card,rng){
   return{item,choices,ans,prompt:item.s};
 }
 
-const CLOZE={LEX,CLOZES,CONFUSABLES,clozePool,pickCloze,fillPrompt,capChoice,allForms,lexWords};
+
+function normalizeTyped(s){
+  return String(s||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+}
+function levenshtein(a,b){
+  a=String(a);b=String(b);
+  const m=a.length,n=b.length;
+  if(!m)return n;if(!n)return m;
+  const dp=Array.from({length:m+1},(_,i)=>i);
+  for(let j=1;j<=n;j++){
+    let prev=dp[0],tmp;dp[0]=j;
+    for(let i=1;i<=m;i++){
+      tmp=dp[i];
+      dp[i]=a[i-1]===b[j-1]?prev:1+Math.min(prev,dp[i],dp[i-1]);
+      prev=tmp;
+    }
+  }
+  return dp[m];
+}
+function gradeTyped(raw,item,opt){
+  opt=opt||{};
+  const typed=normalizeTyped(raw), ans=normalizeTyped(item&&item.ans), card=item&&item.card, shown=(item&&item.ans)||ans;
+  const hint=!!opt.hintUsed, sec=opt.seconds==null?10:+opt.seconds;
+  const cap=g=>hint?Math.min(g,2):g;
+  const speed=()=>cap(sec<6?4:sec>20?2:3);
+  if(!typed)return{ok:false,g:1,kind:'empty',typed,ans:shown,msg:'The word is “'+shown+'”.'};
+  if(typed===ans)return{ok:true,g:speed(),kind:'exact',typed,ans:shown,msg:'Correct'};
+  if(ans.length>=5&&levenshtein(typed,ans)===1)
+    return{ok:true,g:2,kind:'typo',typed,ans:shown,msg:'Check spelling: “'+shown+'”.'};
+  const others=[...new Set(allForms(card).map(normalizeTyped))].filter(f=>f!==ans);
+  for(const f of others){
+    if(typed===f||(f.length>=5&&levenshtein(typed,f)===1))
+      return{ok:false,g:1,kind:'form',typed,ans:shown,msg:'That’s the right word, but this sentence needs the form “'+shown+'”.'};
+  }
+  return{ok:false,g:1,kind:'wrong',typed,ans:shown,msg:'The word is “'+shown+'”.'};
+}
+const CLOZE={LEX,CLOZES,CONFUSABLES,clozePool,pickCloze,fillPrompt,capChoice,allForms,lexWords,normalizeTyped,levenshtein,gradeTyped};
 if(typeof module!=='undefined')module.exports=CLOZE;

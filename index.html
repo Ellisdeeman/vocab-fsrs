@@ -59,6 +59,13 @@ tr.detail-row td{white-space:normal;padding:0;border-bottom:1px solid var(--line
 .gap{display:inline-block;min-width:5.5em;border-bottom:2px solid var(--acc);height:1.05em;vertical-align:-2px;margin:0 .1em}
 mark.fill{background:rgba(91,91,214,.18);color:var(--acc);font-weight:700;padding:0 .15em;border-radius:4px}
 @media(prefers-color-scheme:dark){mark.fill{background:rgba(139,139,255,.22)}}
+
+.typed-row{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:12px;align-items:center}
+#typedIn{flex:1;min-width:12em;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg)}
+#typedIn:focus{outline:2px solid var(--acc);border-color:var(--acc)}
+.typed-row .ghost{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.typed-hint{width:100%;text-align:left;color:var(--acc);font-size:.95rem;margin:0}
+.guess{color:var(--shaky);font-weight:600}
 </style></head><body><main>
 <header>
   <h1>📚 Be Sure You Know These Words</h1>
@@ -67,7 +74,7 @@ mark.fill{background:rgba(91,91,214,.18);color:var(--acc);font-weight:700;paddin
       <button type="button" class="tab on" id="tabStudy">Study</button>
       <button type="button" class="tab" id="tabStats">Stats</button>
     </nav>
-    <select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option><option value="cloze">Fill in the blank</option></select>
+    <select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option><option value="cloze">Fill in the blank</option><option value="typed">Fill in the blank (advanced)</option></select>
     <span class="pill">Due <b id="due">0</b></span>
     <span class="pill">New <b id="new">0</b></span>
   </div>
@@ -76,7 +83,7 @@ mark.fill{background:rgba(91,91,214,.18);color:var(--acc);font-weight:700;paddin
 <section id="statsView" hidden></section>
 <div class="stats" id="studyGlance"><div class="stat"><b id="sLearned">0</b><small>in review</small></div><div class="stat"><b id="sSeen">0</b><small>cards seen</small></div><div class="stat"><b id="sTom">0</b><small>due by tomorrow</small></div><div class="stat"><b id="sRet">—</b><small>retention</small></div><div class="stat"><b id="sToday">0</b><small>reviews today</small></div></div>
 <div class="tools"><label>New/day <input id="limit" type="number" min="0" max="999"></label><button id="export">Export</button><button id="import">Import</button><button id="reset">Reset progress</button><input id="file" type="file" accept=".json,application/json" hidden></div>
-<p class="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Scheduling: FSRS-5, 90% target retention</p>
+<p class="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Advanced: type the word (Enter to check, hint shows the first letter) · Scheduling: FSRS-5, 90% target retention</p>
 </main><script>
 // FSRS-5 core (default published weights)
 const FSRS=(function(){
@@ -381,10 +388,46 @@ function pickCloze(card,rng){
   return{item,choices,ans,prompt:item.s};
 }
 
-const CLOZE={LEX,CLOZES,CONFUSABLES,clozePool,pickCloze,fillPrompt,capChoice,allForms,lexWords};
+
+function normalizeTyped(s){
+  return String(s||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+}
+function levenshtein(a,b){
+  a=String(a);b=String(b);
+  const m=a.length,n=b.length;
+  if(!m)return n;if(!n)return m;
+  const dp=Array.from({length:m+1},(_,i)=>i);
+  for(let j=1;j<=n;j++){
+    let prev=dp[0],tmp;dp[0]=j;
+    for(let i=1;i<=m;i++){
+      tmp=dp[i];
+      dp[i]=a[i-1]===b[j-1]?prev:1+Math.min(prev,dp[i],dp[i-1]);
+      prev=tmp;
+    }
+  }
+  return dp[m];
+}
+function gradeTyped(raw,item,opt){
+  opt=opt||{};
+  const typed=normalizeTyped(raw), ans=normalizeTyped(item&&item.ans), card=item&&item.card, shown=(item&&item.ans)||ans;
+  const hint=!!opt.hintUsed, sec=opt.seconds==null?10:+opt.seconds;
+  const cap=g=>hint?Math.min(g,2):g;
+  const speed=()=>cap(sec<6?4:sec>20?2:3);
+  if(!typed)return{ok:false,g:1,kind:'empty',typed,ans:shown,msg:'The word is “'+shown+'”.'};
+  if(typed===ans)return{ok:true,g:speed(),kind:'exact',typed,ans:shown,msg:'Correct'};
+  if(ans.length>=5&&levenshtein(typed,ans)===1)
+    return{ok:true,g:2,kind:'typo',typed,ans:shown,msg:'Check spelling: “'+shown+'”.'};
+  const others=[...new Set(allForms(card).map(normalizeTyped))].filter(f=>f!==ans);
+  for(const f of others){
+    if(typed===f||(f.length>=5&&levenshtein(typed,f)===1))
+      return{ok:false,g:1,kind:'form',typed,ans:shown,msg:'That’s the right word, but this sentence needs the form “'+shown+'”.'};
+  }
+  return{ok:false,g:1,kind:'wrong',typed,ans:shown,msg:'The word is “'+shown+'”.'};
+}
+const CLOZE={LEX,CLOZES,CONFUSABLES,clozePool,pickCloze,fillPrompt,capChoice,allForms,lexWords,normalizeTyped,levenshtein,gradeTyped};
 const KEY='vocabFsrs.v1';const OPT={retention:0.9};
 const GRADES=['','Again','Hard','Good','Easy'];
-const MODE_L={flip:'Flashcards',mc:'Multiple choice',rev:'Reverse',cloze:'Fill in the blank'};
+const MODE_L={flip:'Flashcards',mc:'Multiple choice',rev:'Reverse',cloze:'Fill in the blank',typed:'Fill in the blank (typed)'};
 let st=load();
 function blank(){return{cards:{},log:[],newLimit:30,newDay:'',newDone:0};}
 function load(){try{return Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch(e){return blank();}}
@@ -396,9 +439,9 @@ function card(w){return st.cards[w]||FSRS.newCard();}
 function newLeft(){if(st.newDay!==today()){st.newDay=today();st.newDone=0;}return Math.max(0,st.newLimit-st.newDone);}
 function queues(now){now=now||Date.now();const due=[],nw=[];WORDS.forEach(x=>{const c=st.cards[x[0]];if(!c)nw.push(x);else if(c.due<=now)due.push(x);});due.sort((a,b)=>st.cards[a[0]].due-st.cards[b[0]].due);return{due,nw:nw.slice(0,newLeft())};}
 const $=id=>document.getElementById(id);
-let cur=null,flipped=false,mode=localStorage.getItem('vocabFsrs.mode')||'flip',opts=[],picked=-1,t0=0,lastG=0,cloze=null;
+let cur=null,flipped=false,mode=localStorage.getItem('vocabFsrs.mode')||'flip',opts=[],picked=-1,t0=0,lastG=0,cloze=null,typedHint=false,typedText='',typedInfo=null;
 let view='study',sortKey='weak',sortDir=1,openWord=null;
-function next(){const q=queues();cur=q.due[0]||q.nw[0]||null;flipped=false;picked=-1;t0=Date.now();cloze=null;if(cur){if(mode==='cloze'){cloze=pickCloze(cur[0]);opts=cloze.choices;}else{const o=WORDS.filter(x=>x!==cur).sort(()=>Math.random()-.5).slice(0,3);o.push(cur);opts=o.sort(()=>Math.random()-.5);}}render();}
+function next(){const q=queues();cur=q.due[0]||q.nw[0]||null;flipped=false;picked=-1;t0=Date.now();cloze=null;typedHint=false;typedText='';typedInfo=null;if(cur){if(mode==='cloze'||mode==='typed'){cloze=pickCloze(cur[0]);opts=mode==='cloze'?cloze.choices:[];}else{const o=WORDS.filter(x=>x!==cur).sort(()=>Math.random()-.5).slice(0,3);o.push(cur);opts=o.sort(()=>Math.random()-.5);}}render();}
 function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
 function setView(v){
  view=v;document.body.classList.toggle('on-stats',v==='stats');
@@ -513,7 +556,7 @@ function render(){
  if(!cur){const nx=Object.values(st.cards).filter(c=>c.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
   $('study').innerHTML='<div class="done"><div class="big">🎉</div><h2>All done for now!</h2><p>'+(nx?'Next card due in '+FSRS.fmt(nx.due-Date.now())+'.':'')+'</p></div>';
   if(nx){clearTimeout(window._t);window._t=setTimeout(()=>{if(view==='study')next();},Math.min(nx.due-Date.now()+500,3.6e6));}return;}
- const [w,pos,def,ex]=cur;const c=card(w);if(mode==='cloze')return renderCloze(w,pos,def,c);if(mode!=='flip')return renderMC(w,pos,def,ex,c);
+ const [w,pos,def,ex]=cur;const c=card(w);if(mode==='typed')return renderTyped(w,pos,def,c);if(mode==='cloze')return renderCloze(w,pos,def,c);if(mode!=='flip')return renderMC(w,pos,def,ex,c);
  let h='<div class="card" id="cardEl"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+'</div><div class="word">'+esc(w)+' <button class="spk" id="spk" title="Speak">🔊</button></div>';
  if(flipped)h+='<div class="back"><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><ul>'+ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>';
  else h+='<button class="primary" id="flip">Show answer <kbd>Space</kbd></button>';
@@ -525,6 +568,41 @@ function render(){
  document.querySelectorAll('.r').forEach(b=>b.onclick=()=>rate(+b.dataset.g));
 }
 
+
+function renderTyped(w,pos,def,c){
+ const ans=picked>=0;
+ const shown=ans?fillPrompt(cloze.prompt,esc(cloze.ans),true):cloze.prompt.replace('____','<span class="gap" aria-hidden="true"></span>');
+ let h='<div class="card mc"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+' · type the missing word</div>';
+ h+='<p class="cloze-s" id="clozeS">'+shown+'</p>';
+ if(!ans){
+  if(typedHint)h+='<p class="typed-hint" id="hintLine">Hint: starts with “'+esc(cloze.ans.charAt(0))+'”</p>';
+  h+='<form class="typed-row" id="typedForm" action="javascript:void(0)"><input id="typedIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Type the missing word" placeholder="Type the missing word"><button type="submit" class="primary" id="typedCheck" style="margin:0">Check <kbd>Enter</kbd></button><button type="button" class="ghost" id="typedHint">Hint</button><button type="button" class="ghost" id="typedIdk">I don’t know</button></form>';
+ }else{
+  const info=typedInfo||{};
+  h+='<div class="back"><div class="res '+(lastG>1?'okt':'badt')+'">'+(info.ok?'✓ ':'✗ ')+esc(info.msg||'')+' — counted as '+GRADES[lastG]+'</div>';
+  if(!info.ok&&info.kind!=='empty'&&typedText)h+='<div class="you-typed">You typed: <span class="guess">'+esc(typedText)+'</span></div>';
+  if(info.kind==='typo'&&typedText)h+='<div class="you-typed">You typed: <span class="guess">'+esc(typedText)+'</span></div>';
+  h+='<div class="word sm">'+esc(w)+' <button class="spk" id="spk">🔊</button></div><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><button class="primary" id="cont">Continue <kbd>Space</kbd></button></div>';
+ }
+ h+='</div>';$('study').innerHTML=h;
+ const s=$('spk');if(s)s.onclick=e=>{e.stopPropagation();speak(cloze.item.ans);};
+ if(ans)$('cont').onclick=next;
+ else{
+  const inp=$('typedIn');if(typedText)inp.value=typedText;inp.focus();
+  $('typedForm').onsubmit=e=>{e.preventDefault();submitTyped();};
+  $('typedHint').onclick=()=>{typedText=inp.value;typedHint=true;render();};
+  $('typedIdk').onclick=()=>{inp.value='';submitTyped();};
+ }
+}
+function submitTyped(){
+ if(!cur||mode!=='typed'||picked>=0||!cloze)return;
+ const raw=$('typedIn')?$('typedIn').value:'';
+ typedText=raw;
+ typedInfo=gradeTyped(raw,Object.assign({},cloze.item,{ans:cloze.ans}),{hintUsed:typedHint,seconds:(Date.now()-t0)/1000});
+ lastG=typedInfo.g;picked=1;flipped=true;
+ rate(lastG,true);
+ speak(cloze.item.ans);
+}
 function renderCloze(w,pos,def,c){
  const ans=picked>=0;
  const shown=ans?fillPrompt(cloze.prompt,esc(cloze.ans),true):cloze.prompt.replace('____','<span class="gap" aria-hidden="true"></span>');
@@ -557,8 +635,16 @@ function stats(){const cs=Object.values(st.cards),t=new Date();t.setHours(24,0,0
  const ret=retention();$('sRet').textContent=ret==null?'—':ret+'%';
  $('sToday').textContent=st.log.filter(l=>new Date(l.t).toDateString()===today()).length;}
 document.addEventListener('keydown',e=>{
- if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;
+ const tag=e.target.tagName;
+ if(tag==='SELECT'||tag==='TEXTAREA')return;
  if(view!=='study'){if(e.code==='Escape'&&openWord){openWord=null;renderStats();}return;}
+ if(mode==='typed'){
+  if(e.target.id==='typedIn'){if(e.key==='Enter'){e.preventDefault();submitTyped();}return;}
+  if(tag==='INPUT')return;
+  if((e.code==='Space'||e.key==='Enter')&&picked>=0){e.preventDefault();next();}
+  return;
+ }
+ if(tag==='INPUT')return;
  if(mode!=='flip'){if(/^[1-4]$/.test(e.key))pick(+e.key-1);else if((e.code==='Space'||e.key==='Enter')&&picked>=0){e.preventDefault();next();}return;}
  if(e.code==='Space'||e.key==='Enter'){e.preventDefault();flip();}else if(/^[1-4]$/.test(e.key))rate(+e.key);
 });

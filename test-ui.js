@@ -171,3 +171,100 @@ const clog2=saved().log.slice(-1)[0];
 if(clog2.m!=='cloze'||clog2.g<2)fail('correct cloze log: '+JSON.stringify(clog2));
 console.log('cloze correct ->',res2.textContent,'grade',clog2.g);
 console.log('CLOZE UI OK');
+
+// --- typed fill-in-the-blank ---
+function startTyped(card, ans, sentence){
+  const code='cur=WORDS.find(x=>x[0]==='+JSON.stringify(card)+');mode="typed";cloze={item:{card:'+JSON.stringify(card)+',ans:'+JSON.stringify(ans)+',s:'+JSON.stringify(sentence)+',form:"x"},ans:'+JSON.stringify(ans)+',prompt:'+JSON.stringify(sentence)+',choices:[]};picked=-1;flipped=false;typedHint=false;typedText="";typedInfo=null;t0=Date.now();render();';
+  w.eval(code);
+  if(!d.getElementById('typedIn'))fail('startTyped did not render input for '+ans+' (cur='+w.eval('cur && cur[0]')+')');
+}
+function typeWord(s){
+  const inp=d.getElementById('typedIn');
+  if(!inp)fail('typed input missing');
+  inp.value=s;
+  inp.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true}));
+}
+function assertTypedFeedback(kind, expect){
+  const res=d.querySelector('.res');
+  const fill=d.querySelector('#clozeS mark.fill');
+  const def=d.querySelector('.back .def');
+  if(!res)fail('no result for '+kind);
+  if(!fill)fail('no highlighted word for '+kind);
+  if(!def)fail('no definition for '+kind);
+  for(const t of expect){if(!res.textContent.includes(t))fail(kind+' result missing "'+t+'": '+res.textContent);}
+  const last=saved().log.slice(-1)[0];
+  if(last.m!=='typed')fail(kind+' log mode is '+last.m);
+  return {res:res.textContent,last,fill:fill.textContent,guess:d.querySelector('.guess')&&d.querySelector('.guess').textContent};
+}
+
+sel.value='typed';sel.dispatchEvent(new w.Event('change'));
+if(!d.querySelector('#mode option[value="typed"]'))fail('missing advanced typed mode');
+if(!d.getElementById('typedIn'))fail('typed mode did not render an input');
+if(d.querySelectorAll('.opt').length)fail('typed mode should have no multiple-choice options');
+const tin=d.getElementById('typedIn');
+['autocomplete','autocorrect','autocapitalize'].forEach(attr=>{
+  if((tin.getAttribute(attr)||'').toLowerCase()!=='off')fail(attr+' should be off');
+});
+if(tin.getAttribute('spellcheck')!=='false')fail('spellcheck should be false');
+if(!d.querySelector('.gap'))fail('typed sentence missing blank');
+if(!d.getElementById('typedHint')||!d.getElementById('typedIdk'))fail('missing hint or I don’t know');
+console.log('typed chrome ok, sentence:',d.querySelector('.cloze-s').textContent.slice(0,60));
+
+// correct
+startTyped('affect','affected','The heavy rain ____ the number of shoppers at the outdoor market.');
+typeWord('Affected!');
+let out=assertTypedFeedback('correct',['Correct','Easy']);
+if(out.last.g!==4)fail('fast exact should be Easy, got '+out.last.g);
+if(out.fill.toLowerCase()!=='affected')fail('highlight '+out.fill);
+console.log('typed correct ->',out.res);
+
+// typo
+k(' ');
+startTyped('affect','affected','The heavy rain ____ the number of shoppers at the outdoor market.');
+typeWord('affectd');
+out=assertTypedFeedback('typo',['Check spelling','affected','Hard']);
+if(out.last.g!==2)fail('typo should be Hard, got '+out.last.g);
+if((out.guess||'').toLowerCase()!=='affectd')fail('typo should show what was typed: '+out.guess);
+console.log('typed typo ->',out.res);
+
+// wrong form
+k(' ');
+startTyped('affect','affected','The heavy rain ____ the number of shoppers at the outdoor market.');
+typeWord('affect');
+out=assertTypedFeedback('form',['form','affected','Again']);
+if(out.last.g!==1)fail('wrong form should be Again, got '+out.last.g);
+if((out.guess||'').toLowerCase()!=='affect')fail('form should show typed guess: '+out.guess);
+console.log('typed wrong form ->',out.res);
+
+// wrong
+k(' ');
+startTyped('affect','affected','The heavy rain ____ the number of shoppers at the outdoor market.');
+typeWord('banana');
+out=assertTypedFeedback('wrong',['affected','Again']);
+if(out.last.g!==1)fail('wrong should be Again');
+if((out.guess||'')!=='banana')fail('wrong should show banana, got '+out.guess);
+console.log('typed wrong ->',out.res);
+
+// hint caps grade at Hard
+k(' ');
+startTyped('affect','affected','The heavy rain ____ the number of shoppers at the outdoor market.');
+d.getElementById('typedHint').click();
+const hint=d.getElementById('hintLine');
+if(!hint||!/a/i.test(hint.textContent))fail('hint should reveal first letter: '+(hint&&hint.textContent));
+if(!d.getElementById('typedIn'))fail('hint should keep the input');
+typeWord('affected');
+out=assertTypedFeedback('hint',['Hard']);
+if(out.last.g!==2)fail('hint + correct should be Hard max, got '+out.last.g);
+if(out.res.includes('Easy'))fail('hint should not be Easy: '+out.res);
+console.log('typed hint ->',out.res,hint.textContent);
+
+// I don't know
+k(' ');
+startTyped('show','show','Can you ____ me how to turn off the notifications?');
+d.getElementById('typedIdk').click();
+out=assertTypedFeedback('idk',['show','Again']);
+if(out.last.g!==1)fail('I don’t know should be Again');
+console.log('typed idk ->',out.res);
+
+if(errs.length)fail('JS errors after typed tests');
+console.log('TYPED UI OK');

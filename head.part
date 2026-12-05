@@ -59,6 +59,13 @@ tr.detail-row td{white-space:normal;padding:0;border-bottom:1px solid var(--line
 .gap{display:inline-block;min-width:5.5em;border-bottom:2px solid var(--acc);height:1.05em;vertical-align:-2px;margin:0 .1em}
 mark.fill{background:rgba(91,91,214,.18);color:var(--acc);font-weight:700;padding:0 .15em;border-radius:4px}
 @media(prefers-color-scheme:dark){mark.fill{background:rgba(139,139,255,.22)}}
+
+.typed-row{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:12px;align-items:center}
+#typedIn{flex:1;min-width:12em;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg)}
+#typedIn:focus{outline:2px solid var(--acc);border-color:var(--acc)}
+.typed-row .ghost{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.typed-hint{width:100%;text-align:left;color:var(--acc);font-size:.95rem;margin:0}
+.guess{color:var(--shaky);font-weight:600}
 </style></head><body><main>
 <header>
   <h1>📚 Be Sure You Know These Words</h1>
@@ -67,7 +74,7 @@ mark.fill{background:rgba(91,91,214,.18);color:var(--acc);font-weight:700;paddin
       <button type="button" class="tab on" id="tabStudy">Study</button>
       <button type="button" class="tab" id="tabStats">Stats</button>
     </nav>
-    <select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option><option value="cloze">Fill in the blank</option></select>
+    <select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option><option value="cloze">Fill in the blank</option><option value="typed">Fill in the blank (advanced)</option></select>
     <span class="pill">Due <b id="due">0</b></span>
     <span class="pill">New <b id="new">0</b></span>
   </div>
@@ -76,5 +83,5 @@ mark.fill{background:rgba(91,91,214,.18);color:var(--acc);font-weight:700;paddin
 <section id="statsView" hidden></section>
 <div class="stats" id="studyGlance"><div class="stat"><b id="sLearned">0</b><small>in review</small></div><div class="stat"><b id="sSeen">0</b><small>cards seen</small></div><div class="stat"><b id="sTom">0</b><small>due by tomorrow</small></div><div class="stat"><b id="sRet">—</b><small>retention</small></div><div class="stat"><b id="sToday">0</b><small>reviews today</small></div></div>
 <div class="tools"><label>New/day <input id="limit" type="number" min="0" max="999"></label><button id="export">Export</button><button id="import">Import</button><button id="reset">Reset progress</button><input id="file" type="file" accept=".json,application/json" hidden></div>
-<p class="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Scheduling: FSRS-5, 90% target retention</p>
+<p class="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Advanced: type the word (Enter to check, hint shows the first letter) · Scheduling: FSRS-5, 90% target retention</p>
 </main><script>
