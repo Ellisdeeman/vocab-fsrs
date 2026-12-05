@@ -1,6 +1,6 @@
 const KEY='vocabFsrs.v1';const OPT={retention:0.9};
 const GRADES=['','Again','Hard','Good','Easy'];
-const MODE_L={flip:'Flashcards',mc:'Multiple choice',rev:'Reverse'};
+const MODE_L={flip:'Flashcards',mc:'Multiple choice',rev:'Reverse',cloze:'Fill in the blank'};
 let st=load();
 function blank(){return{cards:{},log:[],newLimit:30,newDay:'',newDone:0};}
 function load(){try{return Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch(e){return blank();}}
@@ -12,9 +12,9 @@ function card(w){return st.cards[w]||FSRS.newCard();}
 function newLeft(){if(st.newDay!==today()){st.newDay=today();st.newDone=0;}return Math.max(0,st.newLimit-st.newDone);}
 function queues(now){now=now||Date.now();const due=[],nw=[];WORDS.forEach(x=>{const c=st.cards[x[0]];if(!c)nw.push(x);else if(c.due<=now)due.push(x);});due.sort((a,b)=>st.cards[a[0]].due-st.cards[b[0]].due);return{due,nw:nw.slice(0,newLeft())};}
 const $=id=>document.getElementById(id);
-let cur=null,flipped=false,mode=localStorage.getItem('vocabFsrs.mode')||'flip',opts=[],picked=-1,t0=0,lastG=0;
+let cur=null,flipped=false,mode=localStorage.getItem('vocabFsrs.mode')||'flip',opts=[],picked=-1,t0=0,lastG=0,cloze=null;
 let view='study',sortKey='weak',sortDir=1,openWord=null;
-function next(){const q=queues();cur=q.due[0]||q.nw[0]||null;flipped=false;picked=-1;t0=Date.now();if(cur){const o=WORDS.filter(x=>x!==cur).sort(()=>Math.random()-.5).slice(0,3);o.push(cur);opts=o.sort(()=>Math.random()-.5);}render();}
+function next(){const q=queues();cur=q.due[0]||q.nw[0]||null;flipped=false;picked=-1;t0=Date.now();cloze=null;if(cur){if(mode==='cloze'){cloze=pickCloze(cur[0]);opts=cloze.choices;}else{const o=WORDS.filter(x=>x!==cur).sort(()=>Math.random()-.5).slice(0,3);o.push(cur);opts=o.sort(()=>Math.random()-.5);}}render();}
 function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
 function setView(v){
  view=v;document.body.classList.toggle('on-stats',v==='stats');
@@ -129,7 +129,7 @@ function render(){
  if(!cur){const nx=Object.values(st.cards).filter(c=>c.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
   $('study').innerHTML='<div class="done"><div class="big">🎉</div><h2>All done for now!</h2><p>'+(nx?'Next card due in '+FSRS.fmt(nx.due-Date.now())+'.':'')+'</p></div>';
   if(nx){clearTimeout(window._t);window._t=setTimeout(()=>{if(view==='study')next();},Math.min(nx.due-Date.now()+500,3.6e6));}return;}
- const [w,pos,def,ex]=cur;const c=card(w);if(mode!=='flip')return renderMC(w,pos,def,ex,c);
+ const [w,pos,def,ex]=cur;const c=card(w);if(mode==='cloze')return renderCloze(w,pos,def,c);if(mode!=='flip')return renderMC(w,pos,def,ex,c);
  let h='<div class="card" id="cardEl"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+'</div><div class="word">'+esc(w)+' <button class="spk" id="spk" title="Speak">🔊</button></div>';
  if(flipped)h+='<div class="back"><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><ul>'+ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>';
  else h+='<button class="primary" id="flip">Show answer <kbd>Space</kbd></button>';
@@ -140,6 +140,17 @@ function render(){
  if(!flipped){$('flip').onclick=flip;$('cardEl').onclick=flip;}
  document.querySelectorAll('.r').forEach(b=>b.onclick=()=>rate(+b.dataset.g));
 }
+
+function renderCloze(w,pos,def,c){
+ const ans=picked>=0;
+ const shown=ans?fillPrompt(cloze.prompt,esc(cloze.ans),true):cloze.prompt.replace('____','<span class="gap" aria-hidden="true"></span>');
+ let h='<div class="card mc"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+' · fill in the blank</div>';
+ h+='<p class="cloze-s" id="clozeS">'+shown+'</p>';
+ h+='<div class="opts">'+opts.map((o,i)=>'<button class="opt'+(ans?((o===cloze.ans)?' ok':i===picked?' bad':''):'')+'" data-i="'+i+'"><kbd>'+(i+1)+'</kbd> '+esc(o)+'</button>').join('')+'</div>';
+ if(ans)h+='<div class="back"><div class="res '+(lastG>1?'okt':'badt')+'">'+(lastG>1?'✓ Correct':'✗ Not quite')+' — counted as '+GRADES[lastG]+'</div><div class="word sm">'+esc(w)+' <button class="spk" id="spk">🔊</button></div><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><button class="primary" id="cont">Continue <kbd>Space</kbd></button></div>';
+ h+='</div>';$('study').innerHTML=h;const s=$('spk');if(s)s.onclick=e=>{e.stopPropagation();speak(cloze.item.ans);};
+ if(ans)$('cont').onclick=next;else document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
+}
 function renderMC(w,pos,def,ex,c){const rev=mode==='rev',ans=picked>=0;
  let h='<div class="card mc"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+' · '+(rev?'pick the word':'pick the definition')+'</div>'+(rev?'<div class="def q">'+esc(def)+'</div>':'<div class="word">'+esc(w)+' <button class="spk" id="spk">🔊</button></div>');
  h+='<div class="opts">'+opts.map((o,i)=>'<button class="opt'+(ans?(o===cur?' ok':i===picked?' bad':''):'')+'" data-i="'+i+'"><kbd>'+(i+1)+'</kbd> '+esc(rev?o[0]:o[2])+'</button>').join('')+'</div>';
@@ -147,7 +158,8 @@ function renderMC(w,pos,def,ex,c){const rev=mode==='rev',ans=picked>=0;
  h+='</div>';$('study').innerHTML=h;const s=$('spk');if(s)s.onclick=e=>{e.stopPropagation();speak(w);};
  if(ans)$('cont').onclick=next;else document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));}
 function pick(i){if(!cur||picked>=0||i>=opts.length)return;picked=i;const sec=(Date.now()-t0)/1000;
- lastG=opts[i]!==cur?1:sec<4?4:sec>15?2:3;flipped=true;const w=cur[0];rate(lastG,true);if(mode==='mc'||lastG>1)speak(w);}
+ const ok=mode==='cloze'?opts[i]===cloze.ans:opts[i]===cur;
+ lastG=ok?(sec<4?4:sec>15?2:3):1;flipped=true;const w=cur[0];rate(lastG,true);if(mode==='mc'||mode==='cloze'||lastG>1)speak(mode==='cloze'?cloze.item.ans:w);}
 function flip(){if(view!=='study')return;if(cur&&!flipped){flipped=true;render();}}
 function rate(g,mc){if(!cur||!flipped||(mode!=='flip'&&!mc))return;const w=cur[0],isNew=!st.cards[w],now=Date.now();const prev=card(w);
  const r=FSRS.schedule(prev,g,now,OPT);st.cards[w]=r.card;if(isNew){newLeft();st.newDone++;}

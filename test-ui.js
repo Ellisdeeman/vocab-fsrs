@@ -129,3 +129,45 @@ if(d.body.classList.contains('on-stats'))fail('on-stats class leftover');
 
 if(errs.length)fail('JS errors after stats');
 console.log('STATS OK');
+
+// --- fill in the blank ---
+sel.value='cloze';sel.dispatchEvent(new w.Event('change'));
+if(!d.querySelector('#mode option[value="cloze"]'))fail('missing Fill in the blank mode');
+const sent=d.querySelector('.cloze-s');
+if(!sent)fail('cloze sentence missing');
+if(!sent.querySelector('.gap'))fail('sentence has no blank');
+if(sent.textContent.includes('____'))fail('raw ____ left in the rendered sentence');
+const cops=[...d.querySelectorAll('.opt')];
+if(cops.length!==4)fail('cloze should have 4 choices, got '+cops.length);
+const clozeAns=w.eval('cloze.ans');
+const clozeCard=w.eval('cur[0]');
+const clozePrompt=w.eval('cloze.prompt');
+if(!clozeAns||!clozePrompt.includes('____'))fail('cloze state incomplete');
+console.log('cloze q:',clozePrompt,'ans:',clozeAns,'choices:',cops.map(b=>b.textContent.trim()).join(' | '));
+if(!cops.some(b=>b.textContent.includes(clozeAns)))fail('correct word not among choices');
+const cWrong=cops.findIndex(b=>!b.textContent.includes(clozeAns));
+k(String(cWrong+1));
+const cRes=d.querySelector('.res');
+if(!cRes||!cRes.textContent.includes('Again'))fail('wrong cloze should count as Again: '+(cRes&&cRes.textContent));
+const filled=d.querySelector('#clozeS mark.fill');
+if(!filled)fail('answered cloze should highlight the filled word');
+if(filled.textContent.toLowerCase()!==clozeAns.toLowerCase())fail('highlighted word mismatch: '+filled.textContent);
+if(d.querySelector('#clozeS .gap'))fail('blank still visible after answering');
+if(!d.querySelector('.back .def'))fail('definition missing after cloze answer');
+const clog=saved().log.slice(-1)[0];
+if(clog.m!=='cloze'||clog.w!==clozeCard||clog.g!==1)fail('log should be cloze/Again: '+JSON.stringify(clog));
+console.log('cloze wrong ->',cRes.textContent,'| filled:',filled.textContent,'| def shown');
+k(' ');
+
+// correct answer
+sel.value='cloze';sel.dispatchEvent(new w.Event('change'));
+const ans2=w.eval('cloze.ans');
+const ci2=[...d.querySelectorAll('.opt')].findIndex(b=>b.textContent.includes(ans2));
+k(String(ci2+1));
+const res2=d.querySelector('.res');
+if(!res2||!res2.textContent.includes('Correct'))fail('correct cloze failed: '+(res2&&res2.textContent));
+if(!d.querySelector('mark.fill'))fail('correct cloze missing highlight');
+const clog2=saved().log.slice(-1)[0];
+if(clog2.m!=='cloze'||clog2.g<2)fail('correct cloze log: '+JSON.stringify(clog2));
+console.log('cloze correct ->',res2.textContent,'grade',clog2.g);
+console.log('CLOZE UI OK');

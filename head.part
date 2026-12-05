@@ -54,6 +54,11 @@ tr.detail-row td{white-space:normal;padding:0;border-bottom:1px solid var(--line
 .hist li{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0;border-top:1px dashed var(--line)}
 .hist .g1{color:var(--shaky)}.hist .g2{color:var(--fam)}.hist .g3{color:var(--strong)}.hist .g4{color:var(--learn)}
 @media(max-width:520px){h1{font-size:1.05rem}.word{font-size:1.7rem}.states{grid-template-columns:repeat(2,1fr)}.rate{grid-template-columns:repeat(2,1fr)}}
+
+.cloze-s{font-size:1.2rem;line-height:1.65;margin:18px 0 8px;text-align:left;width:100%}
+.gap{display:inline-block;min-width:5.5em;border-bottom:2px solid var(--acc);height:1.05em;vertical-align:-2px;margin:0 .1em}
+mark.fill{background:rgba(91,91,214,.18);color:var(--acc);font-weight:700;padding:0 .15em;border-radius:4px}
+@media(prefers-color-scheme:dark){mark.fill{background:rgba(139,139,255,.22)}}
 </style></head><body><main>
 <header>
   <h1>📚 Be Sure You Know These Words</h1>
@@ -62,7 +67,7 @@ tr.detail-row td{white-space:normal;padding:0;border-bottom:1px solid var(--line
       <button type="button" class="tab on" id="tabStudy">Study</button>
       <button type="button" class="tab" id="tabStats">Stats</button>
     </nav>
-    <select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option></select>
+    <select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option><option value="cloze">Fill in the blank</option></select>
     <span class="pill">Due <b id="due">0</b></span>
     <span class="pill">New <b id="new">0</b></span>
   </div>
@@ -71,5 +76,5 @@ tr.detail-row td{white-space:normal;padding:0;border-bottom:1px solid var(--line
 <section id="statsView" hidden></section>
 <div class="stats" id="studyGlance"><div class="stat"><b id="sLearned">0</b><small>in review</small></div><div class="stat"><b id="sSeen">0</b><small>cards seen</small></div><div class="stat"><b id="sTom">0</b><small>due by tomorrow</small></div><div class="stat"><b id="sRet">—</b><small>retention</small></div><div class="stat"><b id="sToday">0</b><small>reviews today</small></div></div>
 <div class="tools"><label>New/day <input id="limit" type="number" min="0" max="999"></label><button id="export">Export</button><button id="import">Import</button><button id="reset">Reset progress</button><input id="file" type="file" accept=".json,application/json" hidden></div>
-<p class="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Scheduling: FSRS-5, 90% target retention</p>
+<p class="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Scheduling: FSRS-5, 90% target retention</p>
 </main><script>
