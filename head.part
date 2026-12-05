@@ -1,14 +1,20 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vocab · FSRS</title>
 <style>
-:root{--bg:#f5f6fa;--fg:#1d2030;--mut:#6b7085;--card:#fff;--line:#e3e5ee;--acc:#5b5bd6;--sh:0 6px 24px rgba(30,30,60,.08)}
-@media(prefers-color-scheme:dark){:root{--bg:#14151c;--fg:#e8e9f0;--mut:#9095aa;--card:#1e2029;--line:#2c2f3b;--acc:#8b8bff;--sh:0 6px 24px rgba(0,0,0,.4)}}
+:root{--bg:#f5f6fa;--fg:#1d2030;--mut:#6b7085;--card:#fff;--line:#e3e5ee;--acc:#5b5bd6;--sh:0 6px 24px rgba(30,30,60,.08);
+--new:#6b7085;--learn:#0090ff;--shaky:#e5484d;--fam:#f08c00;--strong:#30a46c;--mast:#5b5bd6}
+@media(prefers-color-scheme:dark){:root{--bg:#14151c;--fg:#e8e9f0;--mut:#9095aa;--card:#1e2029;--line:#2c2f3b;--acc:#8b8bff;--sh:0 6px 24px rgba(0,0,0,.4);
+--new:#9095aa;--learn:#6eb6ff;--shaky:#ff6369;--fam:#f5a623;--strong:#3dd68c;--mast:#8b8bff}}
 *{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
-main{max-width:640px;margin:0 auto;padding:20px 16px 40px}h1{font-size:1.25rem;margin:0}header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px}
-.pills{display:flex;gap:8px}.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.9rem}.pill b{color:var(--acc)}
+main{max-width:640px;margin:0 auto;padding:20px 16px 40px}body.on-stats main{max-width:900px}
+h1{font-size:1.25rem;margin:0}header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.pills{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.9rem}.pill b{color:var(--acc)}
+select.pill{color:var(--fg);font:inherit;font-size:.9rem}
+.tabs{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px}
+.tab{border:none;background:transparent;color:var(--mut);border-radius:999px;padding:5px 14px;font:inherit;font-size:.9rem}.tab.on{background:var(--acc);color:#fff}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:28px 24px;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;position:relative}
 .tag{position:absolute;top:12px;left:16px;font-size:.75rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
 .word{font-size:2.2rem;font-weight:700;margin-bottom:12px}.spk{border:none;background:none;font-size:1.3rem;cursor:pointer;vertical-align:middle}
-.back{text-align:left;width:100%;border-top:1px solid var(--line);padding-top:14px}.pos{color:var(--acc);font-style:italic;font-size:.9rem}.def{font-size:1.1rem;margin:4px 0 8px}.back ul{margin:0;padding-left:20px;color:var(--mut)}
+.back{text-align:left;width:100%;border-top:1px solid var(--line);padding-top:14px;margin-top:14px}.pos{color:var(--acc);font-style:italic;font-size:.9rem}.def{font-size:1.1rem;margin:4px 0 8px}.back ul{margin:0;padding-left:20px;color:var(--mut)}
 button{font:inherit;cursor:pointer}.primary{background:var(--acc);color:#fff;border:none;border-radius:12px;padding:10px 20px;margin-top:8px}
 kbd{font-size:.7rem;opacity:.7;margin-left:6px;border:1px solid currentColor;border-radius:4px;padding:0 4px}
 .rate{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}.r{border:none;border-radius:12px;padding:10px 4px;color:#fff;display:flex;flex-direction:column;align-items:center}.r span{font-size:.8rem;opacity:.9}
@@ -17,13 +23,53 @@ kbd{font-size:.7rem;opacity:.7;margin-left:6px;border:1px solid currentColor;bor
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:24px}.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.stat b{display:block;font-size:1.3rem}.stat small{color:var(--mut)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center;font-size:.9rem;color:var(--mut)}.tools button{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:6px 12px}.tools input{width:60px;padding:5px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
 .hint{font-size:.8rem;color:var(--mut);margin-top:12px;text-align:center}
-.pills{flex-wrap:wrap;justify-content:flex-end}select.pill{color:var(--fg);font:inherit;font-size:.9rem}
 .mc{cursor:default}.opts{display:grid;gap:8px;width:100%;margin-top:6px}.opt{text-align:left;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.opt:hover{border-color:var(--acc)}.opt kbd{margin:0 6px 0 0}
-.opt.ok{background:#30a46c;color:#fff;border-color:#30a46c}.opt.bad{background:#e5484d;color:#fff;border-color:#e5484d}.q{font-size:1.2rem;margin:14px 0}.word.sm{font-size:1.4rem;margin:4px 0 0}.res{font-weight:600}.okt{color:#30a46c}.badt{color:#e5484d}.back{margin-top:14px}
+.opt.ok{background:#30a46c;color:#fff;border-color:#30a46c}.opt.bad{background:#e5484d;color:#fff;border-color:#e5484d}.q{font-size:1.2rem;margin:14px 0}.word.sm{font-size:1.4rem;margin:4px 0 0}.res{font-weight:600}.okt{color:#30a46c}.badt{color:#e5484d}
+body.on-stats #study,body.on-stats #studyGlance,body.on-stats .hint,#statsView[hidden],#study[hidden]{display:none}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px;box-shadow:var(--sh)}
+.panel h2{font-size:1rem;margin:0 0 12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.ov{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.ov .stat{padding:12px 8px}.ov .stat b{font-size:1.45rem}
+.states{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.states .stat b{font-size:1.2rem}
+.chart-wrap{margin-top:4px;color:var(--acc)}
+svg.chart{width:100%;height:auto;display:block}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:16px;border:1px solid var(--line);background:var(--card);box-shadow:var(--sh)}
+table.words{width:100%;border-collapse:collapse;font-size:.82rem;min-width:780px}
+table.words th,table.words td{padding:8px 10px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+table.words th{cursor:pointer;background:var(--card);position:sticky;top:0;z-index:1;color:var(--mut);font-weight:600;user-select:none}
+table.words th:hover{color:var(--fg)}table.words th .dir{font-size:.7rem;margin-left:2px}
+table.words th:first-child,table.words td:first-child{position:sticky;left:0;background:var(--card);z-index:2;font-weight:600;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+table.words th:first-child{z-index:3}
+table.words tbody tr{cursor:pointer}table.words tbody tr:hover td{background:var(--bg)}
+table.words tbody tr.open td,table.words tbody tr.open td:first-child{background:var(--bg)}
+table.words .num{text-align:right;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:600;color:#fff}
+.badge.New{background:var(--new)}.badge.Learning{background:var(--learn)}.badge.Shaky{background:var(--shaky)}.badge.Familiar{background:var(--fam)}.badge.Strong{background:var(--strong)}.badge.Mastered{background:var(--mast)}
+.bar{height:7px;background:var(--line);border-radius:99px;width:72px;display:inline-block;vertical-align:middle}.bar>i{display:block;height:100%;border-radius:99px;background:currentColor}
+.m-New{color:var(--new)}.m-Learning{color:var(--learn)}.m-Shaky{color:var(--shaky)}.m-Familiar{color:var(--fam)}.m-Strong{color:var(--strong)}.m-Mastered{color:var(--mast)}
+tr.detail-row td{white-space:normal;padding:0;border-bottom:1px solid var(--line)}
+.detail{padding:12px 16px 16px;text-align:left}
+.detail .def{font-size:1rem}.hist{list-style:none;margin:8px 0 0;padding:0;font-size:.85rem;color:var(--mut)}
+.hist li{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0;border-top:1px dashed var(--line)}
+.hist .g1{color:var(--shaky)}.hist .g2{color:var(--fam)}.hist .g3{color:var(--strong)}.hist .g4{color:var(--learn)}
+@media(max-width:520px){h1{font-size:1.05rem}.word{font-size:1.7rem}.states{grid-template-columns:repeat(2,1fr)}.rate{grid-template-columns:repeat(2,1fr)}}
 </style></head><body><main>
-<header><h1>📚 Be Sure You Know These Words</h1><div class="pills"><select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option></select><span class="pill">Due <b id="due">0</b></span><span class="pill">New <b id="new">0</b></span></div></header>
+<header>
+  <h1>📚 Be Sure You Know These Words</h1>
+  <div class="pills">
+    <nav class="tabs" aria-label="App sections">
+      <button type="button" class="tab on" id="tabStudy">Study</button>
+      <button type="button" class="tab" id="tabStats">Stats</button>
+    </nav>
+    <select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option></select>
+    <span class="pill">Due <b id="due">0</b></span>
+    <span class="pill">New <b id="new">0</b></span>
+  </div>
+</header>
 <section id="study"></section>
-<div class="stats"><div class="stat"><b id="sLearned">0</b><small>in review</small></div><div class="stat"><b id="sSeen">0</b><small>cards seen</small></div><div class="stat"><b id="sTom">0</b><small>due by tomorrow</small></div><div class="stat"><b id="sRet">—</b><small>retention</small></div><div class="stat"><b id="sToday">0</b><small>reviews today</small></div></div>
+<section id="statsView" hidden></section>
+<div class="stats" id="studyGlance"><div class="stat"><b id="sLearned">0</b><small>in review</small></div><div class="stat"><b id="sSeen">0</b><small>cards seen</small></div><div class="stat"><b id="sTom">0</b><small>due by tomorrow</small></div><div class="stat"><b id="sRet">—</b><small>retention</small></div><div class="stat"><b id="sToday">0</b><small>reviews today</small></div></div>
 <div class="tools"><label>New/day <input id="limit" type="number" min="0" max="999"></label><button id="export">Export</button><button id="import">Import</button><button id="reset">Reset progress</button><input id="file" type="file" accept=".json,application/json" hidden></div>
 <p class="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Scheduling: FSRS-5, 90% target retention</p>
 </main><script>

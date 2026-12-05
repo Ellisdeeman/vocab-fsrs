@@ -11,5 +11,8 @@ A single-file, offline flashcard app for studying 30 vocabulary words with the F
 
 All modes share one FSRS-5 schedule (default weights, 90% target retention). Progress is saved in your browser and can be exported/imported as JSON.
 
+## Stats
+The **Stats** tab shows an overview (total reviews, reviews today, study-day streak, retention on graduated cards, cards by state, and due today / tomorrow / this week), a 30-day review chart, and a sortable per-word table. Each word has a mastery level (New, Learning, Shaky, Familiar, Strong, Mastered) based on FSRS stability and current recall probability, plus a recall %, stability, difficulty, review and lapse counts, percent correct, and last / next due times. Tap a word to see its definition, examples, and recent review history.
+
 ## Development
 `index.html` is the built app. Source pieces: `head.part`, `app.part`, `fsrs.js`, `words.js`. Tests: `npm install && node test-fsrs.js && node test-ui.js`.

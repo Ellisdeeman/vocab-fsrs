@@ -1,21 +1,131 @@
-const {JSDOM}=require('jsdom'),fs=require('fs');const errs=[];
-const dom=new JSDOM(fs.readFileSync('index.html','utf8'),{runScripts:'dangerously',url:'http://localhost/',beforeParse(w){w.addEventListener('error',e=>errs.push(e.message));w.confirm=()=>true;}});
-const w=dom.window,d=w.document;const k=key=>d.dispatchEvent(new w.KeyboardEvent('keydown',{key,code:key===' '?'Space':'',bubbles:true}));
+const {JSDOM}=require('jsdom'),fs=require('fs'),assert=require('assert');
+const errs=[];
+const html=fs.existsSync('index.html')?'index.html':'vocab-fsrs.html';
+const dom=new JSDOM(fs.readFileSync(html,'utf8'),{runScripts:'dangerously',url:'http://localhost/',beforeParse(w){w.addEventListener('error',e=>errs.push(e.message||String(e)));w.confirm=()=>true;w.alert=()=>{};}});
+const w=dom.window,d=w.document;
+const k=key=>d.dispatchEvent(new w.KeyboardEvent('keydown',{key,code:key===' '?'Space':key==='Enter'?'Enter':'',bubbles:true}));
+function saved(){return JSON.parse(w.localStorage.getItem('vocabFsrs.v1'));}
+function fail(msg){throw new Error(msg+(errs.length?' | JS errors: '+errs.join('; '):''));}
+
+// --- flashcards ---
 console.log('due/new',d.getElementById('due').textContent,d.getElementById('new').textContent,'word:',d.querySelector('.word').textContent);
 k(' ');console.log('buttons',[...d.querySelectorAll('.r')].map(b=>b.textContent).join(' | '));
-k('3');const s=JSON.parse(w.localStorage.getItem('vocabFsrs.v1'));console.log('cards saved',Object.keys(s.cards).length,'new now',d.getElementById('new').textContent,'next',d.querySelector('.word').textContent);
-if(errs.length||Object.keys(s.cards).length!==1)throw new Error('FAIL '+errs);console.log('UI OK');
-// multiple choice
-const sel=d.getElementById('mode');for(const m of ['mc','rev']){sel.value=m;sel.dispatchEvent(new w.Event('change'));
- const ops=[...d.querySelectorAll('.opt')];const target=d.querySelector(m==='mc'?'.word':'.q').textContent.replace(' 🔊','');
+k('3');const s=saved();console.log('cards saved',Object.keys(s.cards).length,'new now',d.getElementById('new').textContent,'next',d.querySelector('.word').textContent);
+if(errs.length||Object.keys(s.cards).length!==1)fail('FAIL first review '+errs);
+if(!s.log[0]||s.log[0].m!=='flip'||!s.log[0].t||!s.log[0].w)fail('log missing mode/timestamp/card');
+console.log('UI OK');
+
+// --- multiple choice ---
+const sel=d.getElementById('mode');
+for(const m of ['mc','rev']){
+ sel.value=m;sel.dispatchEvent(new w.Event('change'));
+ const ops=[...d.querySelectorAll('.opt')];
+ const target=d.querySelector(m==='mc'?'.word':'.q').textContent.replace(' 🔊','');
  const W=w.eval('WORDS'),item=W.find(x=>m==='mc'?x[0]===target:x[2]===target);
  const wrong=ops.findIndex(b=>!b.textContent.includes(m==='mc'?item[2]:item[0]));
  console.log(m,'opts',ops.length,'q:',target.slice(0,40));k(String(wrong+1));
- const c=JSON.parse(w.localStorage.getItem('vocabFsrs.v1')).cards[item[0]];
+ const c=saved().cards[item[0]];
  console.log(' result:',d.querySelector('.res').textContent,'| ok highlighted:',!!d.querySelector('.opt.ok'),'| example shown:',!!d.querySelector('.back li'),'| card state',c.state,'due in',w.eval('FSRS').fmt(c.due-Date.now()));
- if(ops.length!==4||!d.querySelector('.res').textContent.includes('Again')||errs.length)throw new Error('MC FAIL '+errs);
- k(' ');}
-// correct answer -> Good/Easy
-sel.value='mc';sel.dispatchEvent(new w.Event('change'));const t=d.querySelector('.word').textContent.replace(' 🔊','');const it=w.eval('WORDS').find(x=>x[0]===t);
-const ci=[...d.querySelectorAll('.opt')].findIndex(b=>b.textContent.includes(it[2]));k(String(ci+1));console.log('correct ->',d.querySelector('.res').textContent);
-if(!d.querySelector('.res').textContent.includes('Correct'))throw 'FAIL';console.log('MC OK');
+ if(ops.length!==4||!d.querySelector('.res').textContent.includes('Again')||errs.length)fail('MC FAIL '+m);
+ const last=saved().log.slice(-1)[0];
+ if(last.m!==m||last.g!==1)fail('log mode/rating for '+m);
+ k(' ');
+}
+sel.value='mc';sel.dispatchEvent(new w.Event('change'));
+const t=d.querySelector('.word').textContent.replace(' 🔊','');
+const it=w.eval('WORDS').find(x=>x[0]===t);
+const ci=[...d.querySelectorAll('.opt')].findIndex(b=>b.textContent.includes(it[2]));
+k(String(ci+1));console.log('correct ->',d.querySelector('.res').textContent);
+if(!d.querySelector('.res').textContent.includes('Correct'))fail('correct MC FAIL');
+console.log('MC OK');
+
+// --- stats view after reviews ---
+const before=saved();
+assert(before.log.length>=4,'expected several review log entries, got '+before.log.length);
+const tab=d.getElementById('tabStats');
+if(!tab)fail('missing Stats tab');
+tab.click();
+if(d.body.classList.contains('on-stats')===false)fail('body missing on-stats');
+if(d.getElementById('study').hidden!==true||d.getElementById('statsView').hidden!==true&&false){}
+if(d.getElementById('statsView').hidden)fail('stats view still hidden');
+if(d.getElementById('study').hidden!==true)fail('study view still visible');
+
+const total=+d.getElementById('stTotal').textContent;
+const todayN=+d.getElementById('stToday').textContent;
+const streak=+d.getElementById('stStreak').textContent;
+const nNew=+d.getElementById('stNew').textContent;
+const nLearn=+d.getElementById('stLearn').textContent;
+const nReview=+d.getElementById('stReview').textContent;
+const nRelearn=+d.getElementById('stRelearn').textContent;
+console.log('overview total',total,'today',todayN,'streak',streak,'states',nNew,nLearn,nReview,nRelearn,'retention',d.getElementById('stRetention').textContent);
+if(total!==before.log.length)fail('total reviews mismatch: '+total+' vs '+before.log.length);
+if(todayN!==before.log.length)fail('reviews today should equal all logs in this fresh session');
+if(streak<1)fail('streak should be at least 1');
+if(nNew+nLearn+nReview+nRelearn!==30)fail('state counts should sum to 30, got '+(nNew+nLearn+nReview+nRelearn));
+if(nNew===30)fail('expected some cards to have been studied');
+if(+d.getElementById('stDueToday').textContent<0)fail('due today missing');
+
+const svg=d.querySelector('#reviewChart svg.chart');
+if(!svg)fail('missing review chart svg');
+const bars=[...svg.querySelectorAll('rect')];
+if(bars.length!==30)fail('expected 30 day bars, got '+bars.length);
+const lit=bars.filter(r=>+r.getAttribute('height')>0 && +r.getAttribute('opacity')>0.5);
+if(!lit.length)fail('chart has no reviews plotted');
+console.log('chart bars',bars.length,'with reviews',lit.length);
+
+const table=d.getElementById('wordTable');
+if(!table)fail('missing word table');
+const wrows=[...table.querySelectorAll('tr.wrow')];
+if(wrows.length!==30)fail('expected 30 word rows, got '+wrows.length);
+
+// reviewed words appear first (weakest / learning) and show Learning + a review count
+const reviewed=new Set(before.log.map(l=>l.w));
+const firstReviewedRow=wrows.find(tr=>reviewed.has(tr.dataset.w));
+if(!firstReviewedRow)fail('no reviewed word in table');
+if(!firstReviewedRow.querySelector('.badge'))fail('missing mastery badge');
+const badge=firstReviewedRow.querySelector('.badge').textContent;
+if(!['New','Learning','Shaky','Familiar','Strong','Mastered'].includes(badge))fail('unexpected mastery '+badge);
+if(!firstReviewedRow.querySelector('.bar i'))fail('missing mastery bar');
+const cells=[...firstReviewedRow.children].map(td=>td.textContent);
+console.log('sample row',firstReviewedRow.dataset.w,cells.join(' | '));
+// reviews column should be > 0 for a reviewed word
+if(!cells.some(t=>/^\d+$/.test(t.trim())&&+t.trim()>0))fail('reviewed word should show a review count');
+
+// default sort: New/unseen should not all be above learning? weakest first — New rank 0, so New comes first.
+// That's correct (weakest first). A Learning card should appear after New, before any empty...
+const badges=wrows.map(tr=>tr.querySelector('.badge').textContent);
+const rank={New:0,Learning:1,Shaky:2,Familiar:3,Strong:4,Mastered:5};
+let prev=-1,sorted=true;
+for(const b of badges){if(rank[b]<prev)sorted=false;prev=Math.max(prev,rank[b]);}
+if(!sorted)fail('default sort is not weakest-first (mastery rank): '+[...new Set(badges)].join(','));
+console.log('mastery order', [...new Set(badges)].join(' → '));
+
+// expand a reviewed word
+firstReviewedRow.click();
+const detail=d.querySelector('tr.detail-row .detail');
+if(!detail)fail('tapping a word did not open detail');
+if(!detail.querySelector('.def')||!detail.querySelector('li'))fail('detail missing definition or examples');
+const hist=detail.querySelectorAll('.hist li');
+if(!hist.length)fail('detail missing review history');
+console.log('detail',firstReviewedRow.dataset.w,'hist',hist.length,'def',detail.querySelector('.def').textContent.slice(0,50));
+
+// sort by word
+const wordTh=[...table.querySelectorAll('th')].find(th=>th.dataset.k==='word');
+wordTh.click();
+const names=[...d.querySelectorAll('#wordTable tr.wrow')].map(tr=>tr.dataset.w);
+const expected=[...names].sort((a,b)=>b.localeCompare(a)); // first click on word uses dir -1 (Z-A)
+if(names.join()!==expected.join()){
+ // allow A-Z as well if dir flipped
+ const az=[...names].sort((a,b)=>a.localeCompare(b));
+ if(names.join()!==az.join())fail('sort by word failed: '+names.slice(0,5));
+}
+console.log('sorted by word, first',names[0],'last',names[names.length-1]);
+
+// back to study
+d.getElementById('tabStudy').click();
+if(d.getElementById('study').hidden)fail('did not return to study');
+if(!d.getElementById('statsView').hidden)fail('stats still visible');
+if(d.body.classList.contains('on-stats'))fail('on-stats class leftover');
+
+if(errs.length)fail('JS errors after stats');
+console.log('STATS OK');

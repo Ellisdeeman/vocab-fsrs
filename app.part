@@ -1,20 +1,134 @@
 const KEY='vocabFsrs.v1';const OPT={retention:0.9};
+const GRADES=['','Again','Hard','Good','Easy'];
+const MODE_L={flip:'Flashcards',mc:'Multiple choice',rev:'Reverse'};
 let st=load();
 function blank(){return{cards:{},log:[],newLimit:30,newDay:'',newDone:0};}
 function load(){try{return Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch(e){return blank();}}
 function save(){localStorage.setItem(KEY,JSON.stringify(st));}
 const today=()=>new Date().toDateString();
+const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+function startOfDay(off=0){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+off);return d.getTime();}
 function card(w){return st.cards[w]||FSRS.newCard();}
 function newLeft(){if(st.newDay!==today()){st.newDay=today();st.newDone=0;}return Math.max(0,st.newLimit-st.newDone);}
 function queues(now){now=now||Date.now();const due=[],nw=[];WORDS.forEach(x=>{const c=st.cards[x[0]];if(!c)nw.push(x);else if(c.due<=now)due.push(x);});due.sort((a,b)=>st.cards[a[0]].due-st.cards[b[0]].due);return{due,nw:nw.slice(0,newLeft())};}
-const $=id=>document.getElementById(id);let cur=null,flipped=false,mode=localStorage.getItem('vocabFsrs.mode')||'flip',opts=[],picked=-1,t0=0,lastG=0;
+const $=id=>document.getElementById(id);
+let cur=null,flipped=false,mode=localStorage.getItem('vocabFsrs.mode')||'flip',opts=[],picked=-1,t0=0,lastG=0;
+let view='study',sortKey='weak',sortDir=1,openWord=null;
 function next(){const q=queues();cur=q.due[0]||q.nw[0]||null;flipped=false;picked=-1;t0=Date.now();if(cur){const o=WORDS.filter(x=>x!==cur).sort(()=>Math.random()-.5).slice(0,3);o.push(cur);opts=o.sort(()=>Math.random()-.5);}render();}
-function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function setView(v){
+ view=v;document.body.classList.toggle('on-stats',v==='stats');
+ $('tabStudy').classList.toggle('on',v==='study');$('tabStats').classList.toggle('on',v==='stats');
+ $('tabStudy').setAttribute('aria-current',v==='study'?'page':'false');
+ $('tabStats').setAttribute('aria-current',v==='stats'?'page':'false');
+ $('study').hidden=v!=='study';$('statsView').hidden=v!=='stats';
+ if($('studyGlance'))$('studyGlance').hidden=v!=='study';
+ render();
+}
+function retr(c,now){if(!c||!c.S||!c.last)return 0;return FSRS.R(Math.max(0,(now-c.last)/FSRS.DAY),c.S);}
+function mastery(c,now){
+ now=now||Date.now();
+ if(!c||!c.reps)return{name:'New',rank:0,r:0,score:0};
+ const r=retr(c,now);
+ if(c.state===1)return{name:'Learning',rank:1,r,score:10+r*10};
+ if(c.state===3)return{name:'Shaky',rank:2,r,score:20+r*10};
+ if(c.S>=90&&r>=0.85)return{name:'Mastered',rank:6,r,score:80+r*20};
+ if(c.S>=21&&r>=0.80)return{name:'Strong',rank:5,r,score:60+r*15};
+ if(c.S>=7&&r>=0.70)return{name:'Familiar',rank:4,r,score:40+r*15};
+ return{name:'Shaky',rank:3,r,score:25+r*10};
+}
+function fmtAgo(t,due){
+ if(!t)return '—';
+ const d=t-Date.now(),a=Math.abs(d),mins=a/6e4,hrs=mins/60,days=Math.round(hrs/24);
+ if(due&&d<0){if(mins<2)return 'now';if(hrs<24)return Math.round(hrs||mins/60)+'h overdue';if(days===1)return 'yesterday';return days+'d overdue';}
+ if(mins<60)return (d>0?'in ':'')+Math.max(1,Math.round(mins))+'m'+(d>0?'':' ago');
+ if(hrs<24)return (d>0?'in ':'')+Math.round(hrs)+'h'+(d>0?'':' ago');
+ if(days===1)return d>0?'tomorrow':'yesterday';
+ if(days<14)return (d>0?'in ':'')+days+'d'+(d>0?'':' ago');
+ return new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+}
+function retention(){const rv=st.log.filter(l=>l.s===2);return rv.length?Math.round(100*rv.filter(l=>l.g>1).length/rv.length):null;}
+function streak(){
+ const days=new Set(st.log.map(l=>new Date(l.t).toDateString()));
+ let n=0,d=new Date();if(!days.has(d.toDateString()))d.setDate(d.getDate()-1);
+ while(days.has(d.toDateString())){n++;d.setDate(d.getDate()-1);}return n;
+}
+function wordLogs(w){return st.log.filter(l=>l.w===w);}
+function wordRows(now){
+ now=now||Date.now();
+ return WORDS.map(([w,pos,def,ex])=>{
+  const c=st.cards[w],m=mastery(c,now),logs=wordLogs(w);
+  const ok=logs.filter(l=>l.g>1).length;
+  return{w,pos,def,ex,c,m,r:m.r,S:c?c.S:0,D:c?c.D:0,reps:c?c.reps:0,lapses:c?c.lapses:0,pct:logs.length?Math.round(100*ok/logs.length):null,last:c&&c.last||0,due:c?c.due:0,nlog:logs.length};
+ });
+}
+function chartSvg(){
+ const days=30,now=new Date();now.setHours(0,0,0,0);
+ const keys=[],counts=[];
+ for(let i=days-1;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);keys.push(dayKey(d.getTime()));counts.push(0);}
+ const idx=Object.fromEntries(keys.map((k,i)=>[k,i]));
+ st.log.forEach(l=>{const i=idx[dayKey(l.t)];if(i!=null)counts[i]++;});
+ const max=Math.max(1,...counts);
+ const W=600,H=140,padL=28,padB=22,padT=12,padR=8,iw=W-padL-padR,ih=H-padT-padB,bw=iw/days;
+ let rects='';
+ counts.forEach((n,i)=>{
+  const h=n?Math.max(2,n/max*ih):0,x=padL+i*bw,y=padT+ih-h;
+  rects+='<rect x="'+(x+1).toFixed(2)+'" y="'+y.toFixed(2)+'" width="'+Math.max(1,bw-2).toFixed(2)+'" height="'+h.toFixed(2)+'" rx="2" fill="var(--acc)" opacity="'+(n?'.9':'.18')+'"><title>'+esc(keys[i])+': '+n+' review'+(n===1?'':'s')+'</title></rect>';
+ });
+ const lab=(x,y,t,a)=>'<text x="'+x+'" y="'+y+'" font-size="11" fill="var(--mut)" text-anchor="'+(a||'middle')+'">'+t+'</text>';
+ const md=i=>{const p=keys[i].split('-');return +p[1]+'/'+ +p[2];};
+ return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Reviews per day, last '+days+' days">'+rects
+  +lab(padL-4,padT+8,max,'end')+lab(padL-4,padT+ih+3,'0','end')
+  +lab(padL,H-6,md(0),'start')+lab(padL+iw/2,H-6,md(days>>1),'middle')+lab(W-padR,H-6,md(days-1),'end')+'</svg>';
+}
+function renderStats(){
+ const now=Date.now(),cs=Object.values(st.cards);
+ const nNew=WORDS.filter(x=>!st.cards[x[0]]||!st.cards[x[0]].reps).length;
+ const nL=cs.filter(c=>c.state===1).length,nR=cs.filter(c=>c.state===2).length,nRel=cs.filter(c=>c.state===3).length;
+ const endT=startOfDay(1),endTom=startOfDay(2),endW=startOfDay(7);
+ const dueToday=cs.filter(c=>c.due<endT).length,dueTom=cs.filter(c=>c.due>=endT&&c.due<endTom).length,dueWeek=cs.filter(c=>c.due<endW).length;
+ const ret=retention(),todayN=st.log.filter(l=>new Date(l.t).toDateString()===today()).length;
+ const cell=(id,v,l)=>'<div class="stat"><b'+(id?' id="'+id+'"':'')+'>'+v+'</b><small>'+l+'</small></div>';
+ let h='<div class="panel"><h2>Overview</h2><div class="ov" id="statsOverview">'
+  +cell('stTotal',st.log.length,'total reviews')+cell('stToday',todayN,'reviews today')
+  +cell('stStreak',streak(),'day streak')+cell('stRetention',ret==null?'—':ret+'%','retention')
+  +cell('stDueToday',dueToday,'due today')+cell('stDueTom',dueTom,'due tomorrow')+cell('stDueWeek',dueWeek,'due this week')
+  +'</div><div class="states" id="statsStates">'
+  +cell('stNew',nNew,'new')+cell('stLearn',nL,'learning')+cell('stReview',nR,'review')+cell('stRelearn',nRel,'relearning')
+  +'</div></div>';
+ h+='<div class="panel"><h2>Reviews per day · last 30 days</h2><div class="chart-wrap" id="reviewChart">'+chartSvg()+'</div></div>';
+ const rows=wordRows(now);
+ const val={weak:r=>r.m.rank*100+r.r*10+r.S,word:r=>r.w.toLowerCase(),mastery:r=>r.m.rank,recall:r=>r.r,stab:r=>r.S,diff:r=>r.D,reviews:r=>r.reps,lapses:r=>r.lapses,pct:r=>r.pct==null?-1:r.pct,last:r=>r.last,due:r=>r.due||Infinity};
+ rows.sort((a,b)=>{const av=val[sortKey](a),bv=val[sortKey](b);if(av<bv)return -sortDir;if(av>bv)return sortDir;return a.w.localeCompare(b.w);});
+ const th=(k,l,cls)=>'<th data-k="'+k+'" class="'+(cls||'')+(sortKey===k?' sorted':'')+'">'+l+(sortKey===k?'<span class="dir">'+(sortDir>0?'▲':'▼')+'</span>':'')+'</th>';
+ h+='<div class="panel" style="padding:0;overflow:hidden"><h2 style="padding:14px 18px 0">How well you know each word</h2><div class="table-wrap" style="border:0;box-shadow:none;border-radius:0"><table class="words" id="wordTable"><thead><tr>'
+  +th('word','Word')+th('mastery','Mastery')+th('recall','Recall','num')+th('stab','Stability','num')+th('diff','Difficulty','num')
+  +th('reviews','Reviews','num')+th('lapses','Lapses','num')+th('pct','Correct','num')+th('last','Last')+th('due','Next due')
+  +'</tr></thead><tbody>';
+ rows.forEach(r=>{
+  const pct=r.pct==null?'—':r.pct+'%',bar=Math.round(r.m.score);
+  h+='<tr class="wrow'+(openWord===r.w?' open':'')+'" data-w="'+esc(r.w)+'"><td>'+esc(r.w)+'</td><td><span class="badge '+r.m.name+'">'+r.m.name+'</span> <span class="bar m-'+r.m.name+'"><i style="width:'+bar+'%"></i></span></td>'
+   +'<td class="num">'+(r.reps?Math.round(r.r*100)+'%':'—')+'</td><td class="num">'+(r.S?r.S.toFixed(1)+'d':'—')+'</td><td class="num">'+(r.D?r.D.toFixed(1):'—')+'</td>'
+   +'<td class="num">'+r.reps+'</td><td class="num">'+r.lapses+'</td><td class="num">'+pct+'</td><td>'+fmtAgo(r.last)+'</td><td>'+(r.reps?fmtAgo(r.due,true):'—')+'</td></tr>';
+  if(openWord===r.w){
+   const hist=wordLogs(r.w).slice(-12).reverse();
+   h+='<tr class="detail-row" data-w="'+esc(r.w)+'"><td colspan="10"><div class="detail"><div class="pos">'+esc(r.pos)+'</div><div class="def">'+esc(r.def)+'</div><ul>'
+    +r.ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul>'
+    +(hist.length?'<ul class="hist">'+hist.map(l=>'<li><span>'+new Date(l.t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</span><span class="g'+l.g+'">'+GRADES[l.g]+'</span><span>'+esc(MODE_L[l.m]||'Review')+'</span></li>').join('')+'</ul>':'<p class="hint" style="text-align:left;margin:8px 0 0">No reviews yet.</p>')
+    +'</div></td></tr>';
+  }
+ });
+ h+='</tbody></table></div></div>';
+ $('statsView').innerHTML=h;
+ document.querySelectorAll('#wordTable th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortDir=-sortDir;else{sortKey=k;sortDir=k==='word'||k==='last'||k==='pct'||k==='reviews'||k==='stab'?-1:1;}renderStats();});
+ document.querySelectorAll('#wordTable tr.wrow').forEach(tr=>tr.onclick=()=>{const w=tr.dataset.w;openWord=openWord===w?null:w;renderStats();});
+}
 function render(){
  const q=queues();$('due').textContent=q.due.length;$('new').textContent=q.nw.length;stats();
+ if(view==='stats'){renderStats();return;}
  if(!cur){const nx=Object.values(st.cards).filter(c=>c.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
   $('study').innerHTML='<div class="done"><div class="big">🎉</div><h2>All done for now!</h2><p>'+(nx?'Next card due in '+FSRS.fmt(nx.due-Date.now())+'.':'')+'</p></div>';
-  if(nx){clearTimeout(window._t);window._t=setTimeout(next,Math.min(nx.due-Date.now()+500,3.6e6));}return;}
+  if(nx){clearTimeout(window._t);window._t=setTimeout(()=>{if(view==='study')next();},Math.min(nx.due-Date.now()+500,3.6e6));}return;}
  const [w,pos,def,ex]=cur;const c=card(w);if(mode!=='flip')return renderMC(w,pos,def,ex,c);
  let h='<div class="card" id="cardEl"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+'</div><div class="word">'+esc(w)+' <button class="spk" id="spk" title="Speak">🔊</button></div>';
  if(flipped)h+='<div class="back"><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><ul>'+ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>';
@@ -29,27 +143,35 @@ function render(){
 function renderMC(w,pos,def,ex,c){const rev=mode==='rev',ans=picked>=0;
  let h='<div class="card mc"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+' · '+(rev?'pick the word':'pick the definition')+'</div>'+(rev?'<div class="def q">'+esc(def)+'</div>':'<div class="word">'+esc(w)+' <button class="spk" id="spk">🔊</button></div>');
  h+='<div class="opts">'+opts.map((o,i)=>'<button class="opt'+(ans?(o===cur?' ok':i===picked?' bad':''):'')+'" data-i="'+i+'"><kbd>'+(i+1)+'</kbd> '+esc(rev?o[0]:o[2])+'</button>').join('')+'</div>';
- if(ans)h+='<div class="back"><div class="res '+(lastG>1?'okt':'badt')+'">'+(lastG>1?'✓ Correct':'✗ Not quite')+' — counted as '+['','Again','Hard','Good','Easy'][lastG]+'</div><div class="word sm">'+esc(w)+' <button class="spk" id="spk">🔊</button></div><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><ul>'+ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul><button class="primary" id="cont">Continue <kbd>Space</kbd></button></div>';
+ if(ans)h+='<div class="back"><div class="res '+(lastG>1?'okt':'badt')+'">'+(lastG>1?'✓ Correct':'✗ Not quite')+' — counted as '+GRADES[lastG]+'</div><div class="word sm">'+esc(w)+' <button class="spk" id="spk">🔊</button></div><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><ul>'+ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul><button class="primary" id="cont">Continue <kbd>Space</kbd></button></div>';
  h+='</div>';$('study').innerHTML=h;const s=$('spk');if(s)s.onclick=e=>{e.stopPropagation();speak(w);};
  if(ans)$('cont').onclick=next;else document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));}
 function pick(i){if(!cur||picked>=0||i>=opts.length)return;picked=i;const sec=(Date.now()-t0)/1000;
  lastG=opts[i]!==cur?1:sec<4?4:sec>15?2:3;flipped=true;const w=cur[0];rate(lastG,true);if(mode==='mc'||lastG>1)speak(w);}
-function flip(){if(cur&&!flipped){flipped=true;render();}}
+function flip(){if(view!=='study')return;if(cur&&!flipped){flipped=true;render();}}
 function rate(g,mc){if(!cur||!flipped||(mode!=='flip'&&!mc))return;const w=cur[0],isNew=!st.cards[w],now=Date.now();const prev=card(w);
  const r=FSRS.schedule(prev,g,now,OPT);st.cards[w]=r.card;if(isNew){newLeft();st.newDone++;}
- st.log.push({w,g,t:now,s:prev.state});save();if(mc)render();else next();}
+ st.log.push({w,g,t:now,s:prev.state,m:mode});save();if(mc)render();else next();}
 function speak(w){try{const u=new SpeechSynthesisUtterance(w.replace(' / ',', '));u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
-function stats(){const cs=Object.values(st.cards),now=Date.now(),t=new Date();t.setHours(24,0,0,0);
+function stats(){const cs=Object.values(st.cards),t=new Date();t.setHours(24,0,0,0);
+ if(!$('sLearned'))return;
  $('sLearned').textContent=cs.filter(c=>c.state===2).length+' / '+WORDS.length;
  $('sSeen').textContent=cs.length;
  $('sTom').textContent=cs.filter(c=>c.due<t.getTime()+864e5).length;
- const rv=st.log.filter(l=>l.s===2);$('sRet').textContent=rv.length?Math.round(100*rv.filter(l=>l.g>1).length/rv.length)+'%':'—';
+ const ret=retention();$('sRet').textContent=ret==null?'—':ret+'%';
  $('sToday').textContent=st.log.filter(l=>new Date(l.t).toDateString()===today()).length;}
-document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(mode!=='flip'){if(/^[1-4]$/.test(e.key))pick(+e.key-1);else if((e.code==='Space'||e.key==='Enter')&&picked>=0){e.preventDefault();next();}return;}if(e.code==='Space'||e.key==='Enter'){e.preventDefault();flip();}else if(/^[1-4]$/.test(e.key))rate(+e.key);});
-$('reset').onclick=()=>{if(confirm('Reset all progress?')){st=blank();save();next();}};
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;
+ if(view!=='study'){if(e.code==='Escape'&&openWord){openWord=null;renderStats();}return;}
+ if(mode!=='flip'){if(/^[1-4]$/.test(e.key))pick(+e.key-1);else if((e.code==='Space'||e.key==='Enter')&&picked>=0){e.preventDefault();next();}return;}
+ if(e.code==='Space'||e.key==='Enter'){e.preventDefault();flip();}else if(/^[1-4]$/.test(e.key))rate(+e.key);
+});
+$('reset').onclick=()=>{if(confirm('Reset all progress?')){st=blank();openWord=null;save();next();}};
 $('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(st,null,1)],{type:'application/json'}));a.download='vocab-fsrs-progress.json';a.click();};
 $('import').onclick=()=>$('file').click();
-$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.cards)throw 0;st=Object.assign(blank(),d);save();next();alert('Progress imported.');}catch(x){alert('Not a valid progress file.');}});};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.cards)throw 0;st=Object.assign(blank(),d);if(!Array.isArray(st.log))st.log=[];save();next();alert('Progress imported.');}catch(x){alert('Not a valid progress file.');}});};
 $('limit').value=st.newLimit;$('limit').onchange=e=>{st.newLimit=Math.max(0,+e.target.value||0);save();next();};
-$('mode').value=mode;$('mode').onchange=e=>{mode=e.target.value;localStorage.setItem('vocabFsrs.mode',mode);next();};
+$('mode').value=mode;$('mode').onchange=e=>{mode=e.target.value;localStorage.setItem('vocabFsrs.mode',mode);if(view==='study')next();};
+$('tabStudy').onclick=()=>setView('study');
+$('tabStats').onclick=()=>setView('stats');
 next();
