@@ -13,7 +13,7 @@ A pronunciation section based on the Color Vowel® System (Karen Taylor and Shir
 - **Color → word:** see the one-word color name and pick a word that has that vowel (the sheet word or another example).
 - **Same sound:** pick another word with the same Color Vowel.
 
-Choices are reshuffled on every review and drawn from the whole chart, including nearby sounds that are easy to confuse, so you do not see the same four options over and over. The full two-word key phrase (GREEN TEA, WOODEN HOOK, …) still appears after you answer, on the Chart tab, and when the word is spoken. CAR STAR stays on the chart only — it is not used as a color choice, because Car is not a color name. Focus on the sound, not the spelling.
+In the modes where you pick a matching word, the correct word and the three distractors are drawn from a large bank (the 15 sheet words plus 16 example words per color, and extra chart words for Auburn and Car). The set is reshuffled every time, and the same correct word or the same four options will not appear on the next review of that card. Distractors come from three different vowels across the chart, sometimes including a nearby sound that is easy to confuse, and never from the same vowel as the answer. The full two-word key phrase (GREEN TEA, WOODEN HOOK, …) still appears after you answer, on the Chart tab, and when the word is spoken. CAR STAR stays on the chart only — it is not used as a color choice, because Car is not a color name. Focus on the sound, not the spelling.
 
 ## Word Stress
 A pronunciation section for marking the stressed syllable. The 10 practice words from the guide are included, plus the three examples (table, begin, banana) as bonus cards. Multiple-choice modes:
