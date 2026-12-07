@@ -85,6 +85,20 @@ body.on-chart #study,body.on-chart #studyGlance,body.on-chart .hint,#chartView[h
 #chartView{margin-bottom:16px}
 .decks{margin-right:4px}
 .cv-intro p{margin:6px 0}
+
+.st-form{font-size:2rem;font-weight:600;letter-spacing:.02em;margin:8px 0}
+.st-hit{color:var(--acc);font-weight:800;font-size:1.25em}
+.st-low{color:var(--fg);opacity:.85;font-weight:500;font-size:.9em}
+.st-hy{opacity:.45;margin:0 .02em}
+.st-dots{font-size:1.8rem;letter-spacing:.2em;font-weight:700;color:var(--acc)}
+.st-patlab{font-size:1rem;color:var(--mut);letter-spacing:.04em;margin-left:.4em}
+.st-tip{font-size:.85rem;color:var(--mut);margin:4px 0 10px;font-style:italic}
+.st-guide{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:14px;font-size:.92rem;color:var(--mut);box-shadow:var(--sh)}
+.st-guide strong{color:var(--fg)}
+.st-ex{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.st-ex span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--fg)}
+.opt.st-pat{font-size:1.15rem;display:flex;align-items:center;justify-content:flex-start;gap:10px}
+.st-ggrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
 </style></head><body><main>
 <header>
   <h1 id="appTitle">📚 Be Sure You Know These Words</h1>
@@ -92,6 +106,7 @@ body.on-chart #study,body.on-chart #studyGlance,body.on-chart .hint,#chartView[h
     <nav class="tabs decks" id="decks" aria-label="Decks">
       <button type="button" class="tab on" data-deck="vocab">Vocabulary</button>
       <button type="button" class="tab" data-deck="vowels">Color Vowels</button>
+      <button type="button" class="tab" data-deck="stress">Word Stress</button>
     </nav>
     <nav class="tabs" aria-label="App sections">
       <button type="button" class="tab on" id="tabStudy">Study</button>
@@ -104,6 +119,7 @@ body.on-chart #study,body.on-chart #studyGlance,body.on-chart .hint,#chartView[h
   </div>
 </header>
 <section id="study"></section>
+<aside id="deckInfo" hidden></aside>
 <section id="statsView" hidden></section>
 <section id="chartView" hidden></section>
 <div class="stats" id="studyGlance"><div class="stat"><b id="sLearned">0</b><small>in review</small></div><div class="stat"><b id="sSeen">0</b><small>cards seen</small></div><div class="stat"><b id="sTom">0</b><small>due by tomorrow</small></div><div class="stat"><b id="sRet">—</b><small>retention</small></div><div class="stat"><b id="sToday">0</b><small>reviews today</small></div></div>

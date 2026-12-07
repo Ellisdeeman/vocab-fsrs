@@ -349,3 +349,87 @@ if(Object.keys(back.cards).length!==vocabCards)fail('vocab cards changed: '+Obje
 if(back.log.length!==vocabLog)fail('vocab log changed');
 if(!back.root.decks.vowels.log.length)fail('vowel progress should still be stored');
 console.log('VOWEL UI OK — vocab preserved,',back.root.decks.vowels.log.length,'vowel reviews');
+
+
+// --- Word Stress deck ---
+const afterVowelVocab=saved();
+const vLog=afterVowelVocab.root.decks.vowels.log.length;
+const vbLog=afterVowelVocab.root.decks.vocab.log.length;
+const stBtn=[...d.querySelectorAll('#decks [data-deck]')].find(b=>b.dataset.deck==='stress');
+if(!stBtn)fail('missing Word Stress deck switcher');
+stBtn.click();
+if(d.getElementById('appTitle').textContent.indexOf('Word Stress')<0)fail('title should switch to Word Stress: '+d.getElementById('appTitle').textContent);
+if(d.getElementById('tabChart').hidden)fail('Guide tab should show on Word Stress');
+if(d.getElementById('tabChart').textContent.trim()!=='Guide')fail('tab label should be Guide, got '+d.getElementById('tabChart').textContent);
+if(+d.getElementById('new').textContent!==13)fail('expected 13 new stress cards (10 practice + 3 guide), got '+d.getElementById('new').textContent);
+if(d.getElementById('mode').value!=='stress-syl')fail('default stress mode should be which syllable');
+const stWord=d.querySelector('#stPrompt').textContent.replace(' 🔊','').trim();
+const stCard=w.eval('ST_CARDS').find(c=>c.word===stWord);
+if(!stCard)fail('unknown stress prompt '+stWord);
+const stOps=[...d.querySelectorAll('#study .opt')];
+if(stOps.length!==stCard.syl.length)fail('syllable mode should have one option per syllable, got '+stOps.length+' for '+stWord);
+const stRight=w.eval('correctForm')(stCard);
+console.log('stress syl',stWord,'opts',stOps.map(b=>b.textContent.trim()).join(' | '),'ans',stRight);
+if(!d.querySelector('#deckInfo')||d.getElementById('deckInfo').hidden)fail('guide examples panel should show');
+const gtxt=d.getElementById('deckInfo').textContent;
+if(!/TA-ble|TA/.test(gtxt)||!/GIN/.test(gtxt)||!/NA/.test(gtxt))fail('guide panel should include TA-ble, be-GIN, ba-NA-na: '+gtxt);
+if(!/longer and louder/i.test(d.querySelector('.st-tip').textContent))fail('missing stress reminder');
+
+const stWrong=stOps.findIndex(b=>!b.textContent.includes(stRight));
+k(String(stWrong+1));
+if(!d.querySelector('.res')||!d.querySelector('.res').textContent.includes('Again'))fail('wrong syllable should be Again');
+if(!d.querySelector('#stForm .st-hit'))fail('stressed syllable should be emphasized after answer');
+const hit=d.querySelector('#stForm .st-hit').textContent;
+if(hit!==stCard.syl[stCard.stress].toUpperCase())fail('highlighted syllable '+hit);
+if(!d.querySelector('.st-dots'))fail('dot pattern missing after answer');
+if(!d.querySelector('.back #spk'))fail('speak button missing');
+const slog=saved();
+if(slog.deck!=='stress')fail('deck should be stress');
+if(slog.log.slice(-1)[0].m!=='stress-syl'||slog.log.slice(-1)[0].g!==1)fail('stress log '+JSON.stringify(slog.log.slice(-1)[0]));
+if(slog.root.decks.vocab.log.length!==vbLog||slog.root.decks.vowels.log.length!==vLog)fail('other decks changed after stress review');
+console.log('stress wrong ->',d.querySelector('.res').textContent,'| hit',hit);
+
+k(' ');
+const modeSel2=d.getElementById('mode');
+modeSel2.value='stress-pat';modeSel2.dispatchEvent(new w.Event('change'));
+const patWord=d.querySelector('#stPrompt').textContent.replace(' 🔊','').trim();
+const patCard=w.eval('ST_CARDS').find(c=>c.word===patWord);
+const patAns=w.eval('patLabel')(patCard.pattern);
+const patOps=[...d.querySelectorAll('#study .opt')];
+const wantN=patCard.syl.length===2?2:3;
+if(patOps.length!==wantN)fail('pattern mode should have '+wantN+' options for '+patWord+', got '+patOps.length);
+const pi=patOps.findIndex(b=>b.textContent.replace(/\s+/g,' ').includes(patCard.pattern));
+if(pi<0)fail('correct pattern not listed for '+patWord+': '+patOps.map(b=>b.textContent).join(' | '));
+k(String(pi+1));
+if(!d.querySelector('.res').textContent.includes('Correct'))fail('correct pattern failed: '+d.querySelector('.res').textContent);
+if(saved().log.slice(-1)[0].m!=='stress-pat')fail('log should be stress-pat');
+console.log('stress pattern',patWord,'->',patAns,d.querySelector('.res').textContent);
+k(' ');
+
+modeSel2.value='stress-same';modeSel2.dispatchEvent(new w.Event('change'));
+const smWord=d.querySelector('#stPrompt').textContent.replace(' 🔊','').trim();
+const smCard=w.eval('ST_CARDS').find(c=>c.word===smWord);
+const smOps=[...d.querySelectorAll('#study .opt')].map(b=>b.textContent.replace(/^\s*\d+\s*/,'').trim());
+if(smOps.length!==4)fail('same-pattern should have 4 options, got '+smOps.length);
+const smHits=smOps.filter(o=>smCard.extras.includes(o));
+if(smHits.length!==1)fail('same-pattern should have exactly one right extra, got '+smHits+' in '+smOps);
+k(String(smOps.indexOf(smHits[0])+1));
+if(!d.querySelector('.res').textContent.includes('Correct'))fail('same-pattern correct failed');
+if(saved().log.slice(-1)[0].m!=='stress-same')fail('log should be stress-same');
+console.log('stress same',smWord,'->',smHits[0],d.querySelector('.res').textContent);
+
+d.getElementById('tabChart').click();
+if(d.getElementById('chartView').hidden)fail('guide still hidden');
+if(!d.getElementById('stGuideEx'))fail('guide examples missing on Guide tab');
+const gtab=d.getElementById('stGuideEx').textContent;
+if(!/TA/.test(gtab)||!/GIN/.test(gtab)||!/NA/.test(gtab))fail('Guide tab should show TA-ble, be-GIN, ba-NA-na: '+gtab);
+if(d.querySelectorAll('[data-pat]').length!==4)fail('guide should list 4 patterns');
+console.log('stress guide ok');
+
+d.querySelector('#decks [data-deck="vocab"]').click();
+const back2=saved();
+if(back2.deck!=='vocab')fail('did not return to vocab');
+if(back2.root.decks.vocab.log.length!==vbLog)fail('vocab log changed');
+if(back2.root.decks.vowels.log.length!==vLog)fail('vowel log changed');
+if(!back2.root.decks.stress.log.length)fail('stress progress should still be stored');
+console.log('STRESS UI OK — other decks preserved,',back2.root.decks.stress.log.length,'stress reviews');

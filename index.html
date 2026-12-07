@@ -85,6 +85,20 @@ body.on-chart #study,body.on-chart #studyGlance,body.on-chart .hint,#chartView[h
 #chartView{margin-bottom:16px}
 .decks{margin-right:4px}
 .cv-intro p{margin:6px 0}
+
+.st-form{font-size:2rem;font-weight:600;letter-spacing:.02em;margin:8px 0}
+.st-hit{color:var(--acc);font-weight:800;font-size:1.25em}
+.st-low{color:var(--fg);opacity:.85;font-weight:500;font-size:.9em}
+.st-hy{opacity:.45;margin:0 .02em}
+.st-dots{font-size:1.8rem;letter-spacing:.2em;font-weight:700;color:var(--acc)}
+.st-patlab{font-size:1rem;color:var(--mut);letter-spacing:.04em;margin-left:.4em}
+.st-tip{font-size:.85rem;color:var(--mut);margin:4px 0 10px;font-style:italic}
+.st-guide{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:14px;font-size:.92rem;color:var(--mut);box-shadow:var(--sh)}
+.st-guide strong{color:var(--fg)}
+.st-ex{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.st-ex span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--fg)}
+.opt.st-pat{font-size:1.15rem;display:flex;align-items:center;justify-content:flex-start;gap:10px}
+.st-ggrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
 </style></head><body><main>
 <header>
   <h1 id="appTitle">📚 Be Sure You Know These Words</h1>
@@ -92,6 +106,7 @@ body.on-chart #study,body.on-chart #studyGlance,body.on-chart .hint,#chartView[h
     <nav class="tabs decks" id="decks" aria-label="Decks">
       <button type="button" class="tab on" data-deck="vocab">Vocabulary</button>
       <button type="button" class="tab" data-deck="vowels">Color Vowels</button>
+      <button type="button" class="tab" data-deck="stress">Word Stress</button>
     </nav>
     <nav class="tabs" aria-label="App sections">
       <button type="button" class="tab on" id="tabStudy">Study</button>
@@ -104,6 +119,7 @@ body.on-chart #study,body.on-chart #studyGlance,body.on-chart .hint,#chartView[h
   </div>
 </header>
 <section id="study"></section>
+<aside id="deckInfo" hidden></aside>
 <section id="statsView" hidden></section>
 <section id="chartView" hidden></section>
 <div class="stats" id="studyGlance"><div class="stat"><b id="sLearned">0</b><small>in review</small></div><div class="stat"><b id="sSeen">0</b><small>cards seen</small></div><div class="stat"><b id="sTom">0</b><small>due by tomorrow</small></div><div class="stat"><b id="sRet">—</b><small>retention</small></div><div class="stat"><b id="sToday">0</b><small>reviews today</small></div></div>
@@ -528,25 +544,91 @@ function pickVowelQ(mode,card,rnd){
 }
 
 const VOWELS={CV_COLORS,CV_CARDS,CV_ANSWER,cvColor,cvCard,pickColorChoices,pickWordChoices,pickSameChoices,pickVowelQ,cvShuffle};
+// Word stress practice (American English). Syllable splits follow the
+// study-guide table (restaurant = res-tau-rant, three syllables).
+const ST_PATTERNS={
+  Oo:{id:"Oo",dots:"●•",letters:"Oo",n:2,stress:0,name:"first syllable"},
+  oO:{id:"oO",dots:"•●",letters:"oO",n:2,stress:1,name:"second syllable"},
+  Ooo:{id:"Ooo",dots:"●••",letters:"Ooo",n:3,stress:0,name:"first syllable"},
+  oOo:{id:"oOo",dots:"•●•",letters:"oOo",n:3,stress:1,name:"middle syllable"},
+  ooO:{id:"ooO",dots:"••●",letters:"ooO",n:3,stress:2,name:"last syllable"}
+};
+const ST_EXTRAS={
+  Oo:["teacher","window","paper","garden","happy"],
+  oO:["today","about","decide","forget","because"],
+  Ooo:["family","holiday","possible","excellent","yesterday"],
+  oOo:["important","tomorrow","potato","another","opinion"]
+};
+const ST_CARDS=[
+  {word:"Student",syl:["stu","dent"],stress:0,pattern:"Oo",guide:false},
+  {word:"Computer",syl:["com","pu","ter"],stress:1,pattern:"oOo",guide:false},
+  {word:"English",syl:["eng","lish"],stress:0,pattern:"Oo",guide:false},
+  {word:"Restaurant",syl:["res","tau","rant"],stress:0,pattern:"Ooo",guide:false},
+  {word:"Breakfast",syl:["break","fast"],stress:0,pattern:"Oo",guide:false},
+  {word:"November",syl:["no","vem","ber"],stress:1,pattern:"oOo",guide:false},
+  {word:"Together",syl:["to","geth","er"],stress:1,pattern:"oOo",guide:false},
+  {word:"Hospital",syl:["hos","pi","tal"],stress:0,pattern:"Ooo",guide:false},
+  {word:"Remember",syl:["re","mem","ber"],stress:1,pattern:"oOo",guide:false},
+  {word:"Beautiful",syl:["beau","ti","ful"],stress:0,pattern:"Ooo",guide:false},
+  {word:"Table",syl:["ta","ble"],stress:0,pattern:"Oo",guide:true},
+  {word:"Begin",syl:["be","gin"],stress:1,pattern:"oO",guide:true},
+  {word:"Banana",syl:["ba","na","na"],stress:1,pattern:"oOo",guide:true}
+];
+ST_CARDS.forEach(c=>{c.extras=(ST_EXTRAS[c.pattern]||[]).slice();});
+
+const ST_ANSWER={
+  Student:"STU-dent",Computer:"com-PU-ter",English:"ENG-lish",Restaurant:"RES-tau-rant",
+  Breakfast:"BREAK-fast",November:"no-VEM-ber",Together:"to-GETH-er",Hospital:"HOS-pi-tal",
+  Remember:"re-MEM-ber",Beautiful:"BEAU-ti-ful",Table:"TA-ble",Begin:"be-GIN",Banana:"ba-NA-na"
+};
+
+function stShuffle(a,rnd){rnd=rnd||Math.random;a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function formCap(card,which){return card.syl.map((s,i)=>i===which?s.toUpperCase():s.toLowerCase()).join('-');}
+function correctForm(card){return formCap(card,card.stress);}
+function patLabel(id){const p=ST_PATTERNS[id];return p.dots+'  '+p.letters;}
+function patsFor(card){return card.syl.length===2?['Oo','oO']:['Ooo','oOo','ooO'];}
+
+function pickStressQ(mode,card,rnd){
+  if(mode==='stress-pat'){
+    const pats=patsFor(card);
+    const choices=stShuffle(pats.map(patLabel),rnd);
+    return{kind:'pat',prompt:card.word,answer:patLabel(card.pattern),choices,card};
+  }
+  if(mode==='stress-same'){
+    const answer=stShuffle(card.extras,rnd)[0];
+    const pool=Object.entries(ST_EXTRAS).filter(([p])=>p!==card.pattern).flatMap(([,w])=>w);
+    const dist=stShuffle(pool,rnd).slice(0,3);
+    return{kind:'same',prompt:card.word,answer,choices:stShuffle([answer].concat(dist),rnd),card};
+  }
+  const choices=stShuffle(card.syl.map((_,i)=>formCap(card,i)),rnd);
+  return{kind:'syl',prompt:card.word,answer:correctForm(card),choices,card};
+}
+
+const STRESS={ST_PATTERNS,ST_EXTRAS,ST_CARDS,ST_ANSWER,formCap,correctForm,patLabel,patsFor,pickStressQ,stShuffle};
 const KEY='vocabFsrs.v1';const OPT={retention:0.9};
 const GRADES=['','Again','Hard','Good','Easy'];
-const MODE_L={flip:'Flashcards',mc:'Multiple choice',rev:'Reverse',cloze:'Fill in the blank',typed:'Fill in the blank (typed)','vowel-color':'Word → color','vowel-word':'Color → word','vowel-same':'Same sound'};
+const MODE_L={flip:'Flashcards',mc:'Multiple choice',rev:'Reverse',cloze:'Fill in the blank',typed:'Fill in the blank (typed)','vowel-color':'Word → color','vowel-word':'Color → word','vowel-same':'Same sound','stress-syl':'Which syllable is stressed?','stress-pat':'Stress pattern','stress-same':'Same pattern'};
 const VOCAB_MODES=[['flip','Flashcards'],['mc','Multiple choice'],['rev','Reverse choice'],['cloze','Fill in the blank'],['typed','Fill in the blank (advanced)']];
 const VOWEL_MODES=[['vowel-color','Word → color'],['vowel-word','Color → word'],['vowel-same','Same sound']];
-function blankDeck(id){return{cards:{},log:[],newLimit:id==='vowels'?15:30,newDay:'',newDone:0};}
-function blankRoot(){return{v:2,deck:'vocab',decks:{vocab:blankDeck('vocab'),vowels:blankDeck('vowels')}};}
+const STRESS_MODES=[['stress-syl','Which syllable is stressed?'],['stress-pat','Stress pattern'],['stress-same','Same pattern']];
+const DECK_IDS=['vocab','vowels','stress'];
+const DECK_NAMES={vocab:'Vocabulary',vowels:'Color Vowels',stress:'Word Stress'};
+function blankDeck(id){return{cards:{},log:[],newLimit:id==='vocab'?30:15,newDay:'',newDone:0};}
+function blankRoot(){return{v:2,deck:'vocab',decks:{vocab:blankDeck('vocab'),vowels:blankDeck('vowels'),stress:blankDeck('stress')}};}
 function asDeck(d,id){const b=blankDeck(id);if(!d||typeof d!=='object')return b;return Object.assign(b,{cards:d.cards||{},log:Array.isArray(d.log)?d.log:[],newLimit:d.newLimit!=null?d.newLimit:b.newLimit,newDay:d.newDay||'',newDone:d.newDone||0});}
-function migrate(raw){if(!raw||typeof raw!=='object')return blankRoot();if(raw.decks)return{v:2,deck:raw.deck==='vowels'?'vowels':'vocab',decks:{vocab:asDeck(raw.decks.vocab,'vocab'),vowels:asDeck(raw.decks.vowels,'vowels')}};return{v:2,deck:'vocab',decks:{vocab:asDeck(raw,'vocab'),vowels:blankDeck('vowels')}};}
+function migrate(raw){if(!raw||typeof raw!=='object')return blankRoot();if(raw.decks)return{v:2,deck:DECK_IDS.includes(raw.deck)?raw.deck:'vocab',decks:{vocab:asDeck(raw.decks.vocab,'vocab'),vowels:asDeck(raw.decks.vowels,'vowels'),stress:asDeck(raw.decks.stress,'stress')}};return{v:2,deck:'vocab',decks:{vocab:asDeck(raw,'vocab'),vowels:blankDeck('vowels'),stress:blankDeck('stress')}};}
 function load(){try{return migrate(JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){return blankRoot();}}
 function save(){localStorage.setItem(KEY,JSON.stringify(root));}
 let root=load();
-let deckId=root.deck==='vowels'?'vowels':'vocab';
+let deckId=DECK_IDS.includes(root.deck)?root.deck:'vocab';
 let st=root.decks[deckId];
 function isVowel(){return deckId==='vowels';}
-function list(){return isVowel()?CV_CARDS:WORDS;}
-function keyOf(it){return isVowel()?it.word:it[0];}
-function defaultMode(){return isVowel()?'vowel-color':'flip';}
-function modeStoreKey(){return isVowel()?'vocabFsrs.vowelMode':'vocabFsrs.mode';}
+function isStress(){return deckId==='stress';}
+function hasGuide(){return isVowel()||isStress();}
+function list(){return isVowel()?CV_CARDS:isStress()?ST_CARDS:WORDS;}
+function keyOf(it){return isVowel()||isStress()?it.word:it[0];}
+function defaultMode(){return isVowel()?'vowel-color':isStress()?'stress-syl':'flip';}
+function modeStoreKey(){return isVowel()?'vocabFsrs.vowelMode':isStress()?'vocabFsrs.stressMode':'vocabFsrs.mode';}
 const today=()=>new Date().toDateString();
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 function startOfDay(off=0){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+off);return d.getTime();}
@@ -554,21 +636,22 @@ function card(w){return st.cards[w]||FSRS.newCard();}
 function newLeft(){if(st.newDay!==today()){st.newDay=today();st.newDone=0;}return Math.max(0,st.newLimit-st.newDone);}
 function queues(now){now=now||Date.now();const due=[],nw=[];list().forEach(x=>{const k=keyOf(x),c=st.cards[k];if(!c)nw.push(x);else if(c.due<=now)due.push(x);});due.sort((a,b)=>st.cards[keyOf(a)].due-st.cards[keyOf(b)].due);return{due,nw:nw.slice(0,newLeft())};}
 const $=id=>document.getElementById(id);
-let cur=null,flipped=false,mode=localStorage.getItem(modeStoreKey())||defaultMode(),opts=[],picked=-1,t0=0,lastG=0,cloze=null,typedHint=false,typedText='',typedInfo=null,vowelQ=null;
+let cur=null,flipped=false,mode=localStorage.getItem(modeStoreKey())||defaultMode(),opts=[],picked=-1,t0=0,lastG=0,cloze=null,typedHint=false,typedText='',typedInfo=null,vowelQ=null,stressQ=null;
 let view='study',sortKey='weak',sortDir=1,openWord=null;
-function next(){const q=queues();cur=q.due[0]||q.nw[0]||null;flipped=false;picked=-1;t0=Date.now();cloze=null;typedHint=false;typedText='';typedInfo=null;vowelQ=null;if(cur){if(isVowel()){vowelQ=pickVowelQ(mode,cur);opts=vowelQ.choices;}else if(mode==='cloze'||mode==='typed'){cloze=pickCloze(cur[0]);opts=mode==='cloze'?cloze.choices:[];}else{const o=WORDS.filter(x=>x!==cur).sort(()=>Math.random()-.5).slice(0,3);o.push(cur);opts=o.sort(()=>Math.random()-.5);}}render();}
+function next(){const q=queues();cur=q.due[0]||q.nw[0]||null;flipped=false;picked=-1;t0=Date.now();cloze=null;typedHint=false;typedText='';typedInfo=null;vowelQ=null;stressQ=null;if(cur){if(isVowel()){vowelQ=pickVowelQ(mode,cur);opts=vowelQ.choices;}else if(isStress()){stressQ=pickStressQ(mode,cur);opts=stressQ.choices;}else if(mode==='cloze'||mode==='typed'){cloze=pickCloze(cur[0]);opts=mode==='cloze'?cloze.choices:[];}else{const o=WORDS.filter(x=>x!==cur).sort(()=>Math.random()-.5).slice(0,3);o.push(cur);opts=o.sort(()=>Math.random()-.5);}}render();}
 function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
 function setView(v){
- if(v==='chart'&&!isVowel())v='study';
+ if(v==='chart'&&!hasGuide())v='study';
  view=v;document.body.classList.toggle('on-stats',v==='stats');document.body.classList.toggle('on-chart',v==='chart');
  $('tabStudy').classList.toggle('on',v==='study');$('tabStats').classList.toggle('on',v==='stats');
- if($('tabChart')){$('tabChart').classList.toggle('on',v==='chart');$('tabChart').hidden=!isVowel();}
+ if($('tabChart')){$('tabChart').classList.toggle('on',v==='chart');$('tabChart').hidden=!hasGuide();}
  $('tabStudy').setAttribute('aria-current',v==='study'?'page':'false');
  $('tabStats').setAttribute('aria-current',v==='stats'?'page':'false');
  $('study').hidden=v!=='study';$('statsView').hidden=v!=='stats';
  if($('chartView'))$('chartView').hidden=v!=='chart';
  if($('studyGlance'))$('studyGlance').hidden=v!=='study';
  if(v==='chart')renderChart();else render();
+ renderDeckInfo();
 }
 function retr(c,now){if(!c||!c.S||!c.last)return 0;return FSRS.R(Math.max(0,(now-c.last)/FSRS.DAY),c.S);}
 function mastery(c,now){
@@ -602,7 +685,7 @@ function wordLogs(w){return st.log.filter(l=>l.w===w);}
 function wordRows(now){
  now=now||Date.now();
  return list().map(it=>{
-  const w=keyOf(it),meta=isVowel()?{pos:'/'+it.ipa+'/',def:it.phrase,ex:it.extras}:{pos:it[1],def:it[2],ex:it[3]};
+  const w=keyOf(it),meta=isVowel()?{pos:'/'+it.ipa+'/',def:it.phrase,ex:it.extras}:isStress()?{pos:patLabel(it.pattern),def:correctForm(it),ex:it.extras}:{pos:it[1],def:it[2],ex:it[3]};
   const c=st.cards[w],m=mastery(c,now),logs=wordLogs(w);
   const ok=logs.filter(l=>l.g>1).length;
   return{w,pos:meta.pos,def:meta.def,ex:meta.ex,c,m,r:m.r,S:c?c.S:0,D:c?c.D:0,reps:c?c.reps:0,lapses:c?c.lapses:0,pct:logs.length?Math.round(100*ok/logs.length):null,last:c&&c.last||0,due:c?c.due:0,nlog:logs.length};
@@ -676,6 +759,7 @@ function render(){
   $('study').innerHTML='<div class="done"><div class="big">🎉</div><h2>All done for now!</h2><p>'+(nx?'Next card due in '+FSRS.fmt(nx.due-Date.now())+'.':'')+'</p></div>';
   if(nx){clearTimeout(window._t);window._t=setTimeout(()=>{if(view==='study')next();},Math.min(nx.due-Date.now()+500,3.6e6));}return;}
  if(isVowel())return renderVowel();
+ if(isStress())return renderStress();
  const [w,pos,def,ex]=cur;const c=card(w);if(mode==='typed')return renderTyped(w,pos,def,c);if(mode==='cloze')return renderCloze(w,pos,def,c);if(mode!=='flip')return renderMC(w,pos,def,ex,c);
  let h='<div class="card" id="cardEl"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+'</div><div class="word">'+esc(w)+' <button class="spk" id="spk" title="Speak">🔊</button></div>';
  if(flipped)h+='<div class="back"><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><ul>'+ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>';
@@ -710,7 +794,7 @@ function renderVowel(){
  const qbtn=$('spkQ');if(qbtn)qbtn.onclick=e=>{e.stopPropagation();try{const u=new SpeechSynthesisUtterance(item.word);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(err){}};
  if(ans)$('cont').onclick=next;else document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
 }
-function renderChart(){
+function renderChart(){if(isStress()){renderStressGuide();return;}
  let h='<div class="panel cv-intro"><h2>The Color Vowel® Chart</h2><p>Identify the stressed syllable and its vowel sound. <strong>Focus on the sound, not the spelling.</strong></p><p>Example: <em>teacher</em> → TEA-cher → GREEN TEA. Practice saying each word and think of another word with the same Color Vowel.</p><p class="cv-attr">Color Vowel® is a pronunciation system by Karen Taylor and Shirley Thompson.</p></div><div class="cv-grid" id="cvGrid">';
  CV_COLORS.forEach(col=>{
   const sheet=col.sheet?cvCard(col.sheet):null;
@@ -721,16 +805,68 @@ function renderChart(){
  });
  h+='</div>';$('chartView').innerHTML=h;
 }
-function fillModes(){const list=isVowel()?VOWEL_MODES:VOCAB_MODES;if(!list.some(x=>x[0]===mode))mode=defaultMode();$('mode').innerHTML=list.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('');$('mode').value=mode;}
-function updateChrome(){
- const t=$('appTitle');if(t)t.textContent=isVowel()?'🎨 Color Vowel Practice':'📚 Be Sure You Know These Words';
- document.querySelectorAll('#decks [data-deck]').forEach(b=>b.classList.toggle('on',b.dataset.deck===deckId));
- if($('tabChart'))$('tabChart').hidden=!isVowel();
- const h=$('hint');
- if(h)h.innerHTML=isVowel()?'1–4 to answer · Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Focus on the sound, not the spelling · Color Vowel®: Taylor &amp; Thompson · Scheduling: FSRS-5, 90% target retention':'Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Advanced: type the word (Enter to check, hint shows the first letter) · Scheduling: FSRS-5, 90% target retention';
- document.body.classList.toggle('on-vowels',isVowel());
+
+function stressHTML(item){return item.syl.map((s,i)=>(i===item.stress?'<span class="st-hit">'+esc(s.toUpperCase())+'</span>':'<span class="st-low">'+esc(s.toLowerCase())+'</span>')).join('<span class="st-hy">-</span>');}
+function speakStress(word){try{const u=new SpeechSynthesisUtterance(word);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+function renderStress(){
+ const item=cur,fs=card(item.word),ans=picked>=0,q=stressQ;
+ const tag=(st.cards[item.word]?['New','Learning','Review','Relearning'][fs.state]:'New');
+ const kind=q.kind==='pat'?'pick the stress pattern':q.kind==='same'?'pick a word with the same stress pattern':'which syllable is stressed?';
+ let h='<div class="card mc"><div class="tag">'+tag+' · '+kind+'</div>';
+ h+='<div class="word" id="stPrompt">'+esc(item.word)+' <button class="spk" id="spkQ" title="Speak">🔊</button></div>';
+ h+='<p class="st-tip">The stressed syllable is longer and louder.</p>';
+ h+='<div class="opts">'+q.choices.map((o,i)=>{
+   const lab=q.kind==='pat'?'<span class="st-dots">'+esc(o.split('  ')[0])+'</span><span class="st-patlab">'+esc(o.split('  ')[1]||'')+'</span>':esc(o);
+   return '<button class="opt'+(q.kind==='pat'?' st-pat':'')+(ans?(o===q.answer?' ok':i===picked?' bad':''):'')+'" data-i="'+i+'"><kbd>'+(i+1)+'</kbd> '+lab+'</button>';
+ }).join('')+'</div>';
+ if(ans){
+  const p=ST_PATTERNS[item.pattern];
+  h+='<div class="back"><div class="res '+(lastG>1?'okt':'badt')+'">'+(lastG>1?'✓ Correct':'✗ Not quite')+' — counted as '+GRADES[lastG]+'</div>';
+  h+='<div class="st-form" id="stForm">'+stressHTML(item)+'</div>';
+  h+='<div class="st-dots">'+esc(p.dots)+' <span class="st-patlab">'+esc(p.letters)+'</span> <button class="spk" id="spk" title="Speak">🔊</button></div>';
+  if(q.kind==='same')h+='<p class="st-tip">'+esc(item.word)+' and '+esc(q.answer)+' are both '+esc(p.letters)+' ('+esc(p.dots)+').</p>';
+  h+='<button class="primary" id="cont">Continue <kbd>Space</kbd></button></div>';
+ }
+ h+='</div>';$('study').innerHTML=h;
+ const speak=()=>speakStress(item.word);
+ const s=$('spk');if(s)s.onclick=e=>{e.stopPropagation();speak();};
+ const qbtn=$('spkQ');if(qbtn)qbtn.onclick=e=>{e.stopPropagation();speak();};
+ if(ans)$('cont').onclick=next;else document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
 }
-function setDeck(id){if(id!=='vocab'&&id!=='vowels')return;deckId=id;root.deck=id;st=root.decks[id];mode=localStorage.getItem(modeStoreKey())||defaultMode();fillModes();updateChrome();if($('limit'))$('limit').value=st.newLimit;openWord=null;if(view==='chart'&&!isVowel())view='study';save();if(view==='chart')setView('chart');else if(view==='stats')setView('stats');else next();}
+function renderStressGuide(){
+ const guides=ST_CARDS.filter(c=>c.guide);
+ let h='<div class="panel cv-intro"><h2>Word stress</h2><p>The stressed syllable is <strong>longer and more prominent</strong> than other syllables. Use CAPITAL LETTERS to mark it, and practice saying each word aloud.</p><p>Guide examples:</p><div class="st-ex" id="stGuideEx">'+guides.map(c=>'<span>'+stressHTML(c)+'</span>').join('')+'</div></div>';
+ h+='<div class="st-ggrid">';
+ ['Oo','oO','Ooo','oOo'].forEach(id=>{
+  const p=ST_PATTERNS[id], words=ST_CARDS.filter(c=>c.pattern===id);
+  h+='<div class="cv-cell" data-pat="'+id+'"><div class="st-dots">'+esc(p.dots)+' <span class="st-patlab">'+esc(p.letters)+'</span></div>';
+  h+='<div class="cv-sheet">Stress on the '+esc(p.name)+'</div>';
+  h+='<div class="cv-ex">Sheet: '+words.map(c=>correctForm(c)).join(', ')+'</div>';
+  h+='<div class="cv-ex">Also: '+(ST_EXTRAS[id]||[]).join(', ')+'</div></div>';
+ });
+ h+='</div>';$('chartView').innerHTML=h;
+}
+function renderDeckInfo(){
+ const box=$('deckInfo');if(!box)return;
+ if(!(isStress()&&view==='study')){box.hidden=true;box.innerHTML='';return;}
+ const guides=ST_CARDS.filter(c=>c.guide);
+ box.hidden=false;
+ box.className='st-guide';
+ box.innerHTML='<strong>Examples:</strong> the stressed syllable is longer and louder. <div class="st-ex">'+guides.map(c=>'<span>'+stressHTML(c)+'</span>').join('')+'</div>';
+}
+
+function fillModes(){const list=isVowel()?VOWEL_MODES:isStress()?STRESS_MODES:VOCAB_MODES;if(!list.some(x=>x[0]===mode))mode=defaultMode();$('mode').innerHTML=list.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('');$('mode').value=mode;}
+function updateChrome(){
+ const t=$('appTitle');if(t)t.textContent=isVowel()?'🎨 Color Vowel Practice':isStress()?'🗣️ Word Stress':'📚 Be Sure You Know These Words';
+ document.querySelectorAll('#decks [data-deck]').forEach(b=>b.classList.toggle('on',b.dataset.deck===deckId));
+ if($('tabChart')){$('tabChart').hidden=!hasGuide();$('tabChart').textContent=isStress()?'Guide':'Chart';}
+ const h=$('hint');
+ if(h)h.innerHTML=isVowel()?'1–4 to answer · Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Focus on the sound, not the spelling · Color Vowel®: Taylor &amp; Thompson · Scheduling: FSRS-5, 90% target retention':isStress()?'1–4 to answer · Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · The stressed syllable is longer and louder · Scheduling: FSRS-5, 90% target retention':'Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Advanced: type the word (Enter to check, hint shows the first letter) · Scheduling: FSRS-5, 90% target retention';
+ document.body.classList.toggle('on-vowels',isVowel());
+ document.body.classList.toggle('on-stress',isStress());
+ renderDeckInfo();
+}
+function setDeck(id){if(!DECK_IDS.includes(id))return;if(!root.decks[id])root.decks[id]=blankDeck(id);deckId=id;root.deck=id;st=root.decks[id];mode=localStorage.getItem(modeStoreKey())||defaultMode();fillModes();updateChrome();if($('limit'))$('limit').value=st.newLimit;openWord=null;if(view==='chart'&&!hasGuide())view='study';save();if(view==='chart')setView('chart');else if(view==='stats')setView('stats');else next();}
 
 function renderTyped(w,pos,def,c){
  const ans=picked>=0;
@@ -783,11 +919,11 @@ function renderMC(w,pos,def,ex,c){const rev=mode==='rev',ans=picked>=0;
  h+='</div>';$('study').innerHTML=h;const s=$('spk');if(s)s.onclick=e=>{e.stopPropagation();speak(w);};
  if(ans)$('cont').onclick=next;else document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));}
 function pick(i){if(!cur||picked>=0||i>=opts.length)return;picked=i;const sec=(Date.now()-t0)/1000;
- const ok=isVowel()?opts[i]===vowelQ.answer:mode==='cloze'?opts[i]===cloze.ans:opts[i]===cur;
- lastG=ok?(sec<4?4:sec>15?2:3):1;flipped=true;const w=isVowel()?cur.word:cur[0];rate(lastG,true);
- if(isVowel())speakVowel(cur.word,cur.phrase);else if(mode==='mc'||mode==='cloze'||lastG>1)speak(mode==='cloze'?cloze.item.ans:w);}
+ const ok=isVowel()?opts[i]===vowelQ.answer:isStress()?opts[i]===stressQ.answer:mode==='cloze'?opts[i]===cloze.ans:opts[i]===cur;
+ lastG=ok?(sec<4?4:sec>15?2:3):1;flipped=true;const w=isVowel()||isStress()?cur.word:cur[0];rate(lastG,true);
+ if(isVowel())speakVowel(cur.word,cur.phrase);else if(isStress())speakStress(cur.word);else if(mode==='mc'||mode==='cloze'||lastG>1)speak(mode==='cloze'?cloze.item.ans:w);}
 function flip(){if(view!=='study')return;if(cur&&!flipped){flipped=true;render();}}
-function rate(g,mc){if(!cur||!flipped||(mode!=='flip'&&!mc))return;const w=isVowel()?cur.word:cur[0],isNew=!st.cards[w],now=Date.now();const prev=card(w);
+function rate(g,mc){if(!cur||!flipped||(mode!=='flip'&&!mc))return;const w=isVowel()||isStress()?cur.word:cur[0],isNew=!st.cards[w],now=Date.now();const prev=card(w);
  const r=FSRS.schedule(prev,g,now,OPT);st.cards[w]=r.card;if(isNew){newLeft();st.newDone++;}
  st.log.push({w,g,t:now,s:prev.state,m:mode});save();if(mc)render();else next();}
 function speak(w){try{const u=new SpeechSynthesisUtterance(w.replace(' / ',', '));u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
@@ -812,7 +948,7 @@ document.addEventListener('keydown',e=>{
  if(mode!=='flip'){if(/^[1-4]$/.test(e.key))pick(+e.key-1);else if((e.code==='Space'||e.key==='Enter')&&picked>=0){e.preventDefault();next();}return;}
  if(e.code==='Space'||e.key==='Enter'){e.preventDefault();flip();}else if(/^[1-4]$/.test(e.key))rate(+e.key);
 });
-$('reset').onclick=()=>{if(confirm('Reset progress for the '+(isVowel()?'Color Vowels':'Vocabulary')+' deck?')){root.decks[deckId]=blankDeck(deckId);st=root.decks[deckId];openWord=null;save();if($('limit'))$('limit').value=st.newLimit;next();}};
+$('reset').onclick=()=>{if(confirm('Reset progress for the '+(DECK_NAMES[deckId]||'current')+' deck?')){root.decks[deckId]=blankDeck(deckId);st=root.decks[deckId];openWord=null;save();if($('limit'))$('limit').value=st.newLimit;next();}};
 $('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(root,null,1)],{type:'application/json'}));a.download='vocab-fsrs-progress.json';a.click();};
 $('import').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!(d.decks||d.cards))throw 0;root=migrate(d);deckId=root.deck;st=root.decks[deckId];mode=localStorage.getItem(modeStoreKey())||defaultMode();fillModes();updateChrome();if($('limit'))$('limit').value=st.newLimit;save();next();alert('Progress imported.');}catch(x){alert('Not a valid progress file.');}});};

@@ -85,13 +85,14 @@ const dom=new JSDOM(fs.readFileSync('index.html','utf8'),{runScripts:'dangerousl
 }});
 if(errs.length)throw new Error('JS errors on migrate: '+errs);
 const raw=JSON.parse(dom.window.localStorage.getItem('vocabFsrs.v1'));
-assert(raw.decks&&raw.decks.vocab&&raw.decks.vowels,'migrated shape should have both decks');
+assert(raw.decks&&raw.decks.vocab&&raw.decks.vowels&&raw.decks.stress,'migrated shape should have all three decks');
 assert.equal(raw.deck,'vocab');
 assert.equal(raw.decks.vocab.cards.advantage.reps,2);
 assert.equal(raw.decks.vocab.log.length,1);
 assert.equal(raw.decks.vocab.newLimit,20);
 assert.deepEqual(raw.decks.vowels.cards,{});
 assert.equal(raw.decks.vowels.log.length,0);
+assert.deepEqual(raw.decks.stress.cards,{});
 assert.equal(dom.window.document.getElementById('due').textContent,'0');
 assert.equal(dom.window.document.getElementById('new').textContent,'20'); // daily cap (migrated newLimit 20); advantage already seen
 assert.equal(dom.window.document.getElementById('sSeen').textContent,'1');
