@@ -66,13 +66,37 @@ mark.fill{background:rgba(91,91,214,.18);color:var(--acc);font-weight:700;paddin
 .typed-row .ghost{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .typed-hint{width:100%;text-align:left;color:var(--acc);font-size:.95rem;margin:0}
 .guess{color:var(--shaky);font-weight:600}
+
+.swatch{display:inline-block;width:.95em;height:.95em;border-radius:50%;vertical-align:-.12em;margin-right:.4em;border:1px solid rgba(0,0,0,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.swatch.light{border-color:rgba(0,0,0,.35)}
+@media(prefers-color-scheme:dark){.swatch{border-color:rgba(255,255,255,.25)}.swatch.light{border-color:rgba(255,255,255,.55)}}
+mark.vow{background:rgba(91,91,214,.2);color:var(--acc);font-weight:700;padding:0 .08em;border-radius:3px}
+@media(prefers-color-scheme:dark){mark.vow{background:rgba(139,139,255,.25)}}
+.cv-tip{font-size:.85rem;color:var(--mut);margin:4px 0 10px;font-style:italic}
+.cv-phrase{font-size:1.25rem;font-weight:700;display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap}
+.cv-ipa{color:var(--acc);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin:4px 0}
+.cv-answer{font-size:2rem;font-weight:700;margin:8px 0}
+.cv-same,.cv-attr{color:var(--mut);font-size:.9rem}
+.cv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.cv-cell{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--sh)}
+.cv-cell .cv-phrase{justify-content:flex-start;font-size:1rem}
+.cv-sheet{margin-top:6px}.cv-ex{color:var(--mut);font-size:.85rem;margin-top:2px}
+body.on-chart #study,body.on-chart #studyGlance,body.on-chart .hint,#chartView[hidden]{display:none}
+#chartView{margin-bottom:16px}
+.decks{margin-right:4px}
+.cv-intro p{margin:6px 0}
 </style></head><body><main>
 <header>
-  <h1>📚 Be Sure You Know These Words</h1>
+  <h1 id="appTitle">📚 Be Sure You Know These Words</h1>
   <div class="pills">
+    <nav class="tabs decks" id="decks" aria-label="Decks">
+      <button type="button" class="tab on" data-deck="vocab">Vocabulary</button>
+      <button type="button" class="tab" data-deck="vowels">Color Vowels</button>
+    </nav>
     <nav class="tabs" aria-label="App sections">
       <button type="button" class="tab on" id="tabStudy">Study</button>
       <button type="button" class="tab" id="tabStats">Stats</button>
+      <button type="button" class="tab" id="tabChart" hidden>Chart</button>
     </nav>
     <select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option><option value="cloze">Fill in the blank</option><option value="typed">Fill in the blank (advanced)</option></select>
     <span class="pill">Due <b id="due">0</b></span>
@@ -81,9 +105,10 @@ mark.fill{background:rgba(91,91,214,.18);color:var(--acc);font-weight:700;paddin
 </header>
 <section id="study"></section>
 <section id="statsView" hidden></section>
+<section id="chartView" hidden></section>
 <div class="stats" id="studyGlance"><div class="stat"><b id="sLearned">0</b><small>in review</small></div><div class="stat"><b id="sSeen">0</b><small>cards seen</small></div><div class="stat"><b id="sTom">0</b><small>due by tomorrow</small></div><div class="stat"><b id="sRet">—</b><small>retention</small></div><div class="stat"><b id="sToday">0</b><small>reviews today</small></div></div>
 <div class="tools"><label>New/day <input id="limit" type="number" min="0" max="999"></label><button id="export">Export</button><button id="import">Import</button><button id="reset">Reset progress</button><input id="file" type="file" accept=".json,application/json" hidden></div>
-<p class="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Advanced: type the word (Enter to check, hint shows the first letter) · Scheduling: FSRS-5, 90% target retention</p>
+<p class="hint" id="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Advanced: type the word (Enter to check, hint shows the first letter) · Scheduling: FSRS-5, 90% target retention</p>
 </main><script>
 // FSRS-5 core (default published weights)
 const FSRS=(function(){
@@ -425,32 +450,125 @@ function gradeTyped(raw,item,opt){
   return{ok:false,g:1,kind:'wrong',typed,ans:shown,msg:'The word is “'+shown+'”.'};
 }
 const CLOZE={LEX,CLOZES,CONFUSABLES,clozePool,pickCloze,fillPrompt,capChoice,allForms,lexWords,normalizeTyped,levenshtein,gradeTyped};
+// Color Vowel® practice (American English). Names follow Taylor & Thompson.
+// Sheet words are the 15-item practice table. AUBURN DOG and CAR STAR are
+// additional chart colors (used as color distractors and in the reference chart).
+const CV_COLORS=[
+  {id:"green",phrase:"GREEN TEA",ipa:"i",hex:"#1f8a4c",sheet:"Meet"},
+  {id:"silver",phrase:"SILVER PIN",ipa:"ɪ",hex:"#8b919c",sheet:"Fish"},
+  {id:"gray",phrase:"GRAY DAY",ipa:"eɪ",hex:"#7b8c9e",sheet:"Name"},
+  {id:"red",phrase:"RED PEPPER",ipa:"ɛ",hex:"#d32f2f",sheet:"Bread"},
+  {id:"black",phrase:"BLACK CAT",ipa:"æ",hex:"#2a2a2a",sheet:"Class"},
+  {id:"olive",phrase:"OLIVE SOCK",ipa:"ɑ",hex:"#6b8e23",sheet:"Shop"},
+  {id:"auburn",phrase:"AUBURN DOG",ipa:"ɔ",hex:"#8b3a2a",sheet:null,extras:["dog","thought","walk","long","coffee","daughter"]},
+  {id:"rose",phrase:"ROSE BOAT",ipa:"oʊ",hex:"#c45c7a",sheet:"Phone"},
+  {id:"blue",phrase:"BLUE MOON",ipa:"u",hex:"#2a6edb",sheet:"School"},
+  {id:"wooden",phrase:"WOODEN HOOK",ipa:"ʊ",hex:"#a67c52",sheet:"Good"},
+  {id:"mustard",phrase:"MUSTARD CUP",ipa:"ʌ",hex:"#d4a017",sheet:"Bus"},
+  {id:"purple",phrase:"PURPLE SHIRT",ipa:"ɝ",hex:"#7b3fa0",sheet:"First"},
+  {id:"orange",phrase:"ORANGE DOOR",ipa:"ɔr",hex:"#e07020",sheet:"Four"},
+  {id:"white",phrase:"WHITE TIE",ipa:"aɪ",hex:"#f4f4f4",sheet:"Night"},
+  {id:"brown",phrase:"BROWN COW",ipa:"aʊ",hex:"#8b5a2b",sheet:"Now"},
+  {id:"turquoise",phrase:"TURQUOISE TOY",ipa:"ɔɪ",hex:"#1f9e99",sheet:"Choice"},
+  {id:"car",phrase:"CAR STAR",ipa:"ɑr",hex:"#c49a2a",sheet:null,extras:["car","star","far","park","hard","start"]}
+];
+
+const CV_CARDS=[
+  {word:"Meet",phrase:"GREEN TEA",ipa:"i",stress:["M","ee","t"],extras:["see","team","sleep","people","eat","leave"]},
+  {word:"Fish",phrase:"SILVER PIN",ipa:"ɪ",stress:["F","i","sh"],extras:["sit","big","win","little","give","kitchen"]},
+  {word:"Name",phrase:"GRAY DAY",ipa:"eɪ",stress:["N","a","me"],extras:["say","wait","late","play","eight","they"]},
+  {word:"Bread",phrase:"RED PEPPER",ipa:"ɛ",stress:["Br","ea","d"],extras:["bed","head","said","friend","yes","get"]},
+  {word:"Class",phrase:"BLACK CAT",ipa:"æ",stress:["Cl","a","ss"],extras:["cat","hat","bag","laugh","apple","map"]},
+  {word:"Shop",phrase:"OLIVE SOCK",ipa:"ɑ",stress:["Sh","o","p"],extras:["stop","hot","father","box","job","rock"]},
+  {word:"Phone",phrase:"ROSE BOAT",ipa:"oʊ",stress:["Ph","o","ne"],extras:["go","home","coat","show","know","open"]},
+  {word:"School",phrase:"BLUE MOON",ipa:"u",stress:["Sch","oo","l"],extras:["food","blue","too","who","group","move"]},
+  {word:"Good",phrase:"WOODEN HOOK",ipa:"ʊ",stress:["G","oo","d"],extras:["book","look","put","could","full","push"]},
+  {word:"Bus",phrase:"MUSTARD CUP",ipa:"ʌ",stress:["B","u","s"],extras:["cup","love","some","sun","come","young"]},
+  {word:"First",phrase:"PURPLE SHIRT",ipa:"ɝ",stress:["F","ir","st"],extras:["her","word","learn","bird","work","early"]},
+  {word:"Four",phrase:"ORANGE DOOR",ipa:"ɔr",stress:["F","our",""],extras:["more","door","store","war","sport","before"]},
+  {word:"Night",phrase:"WHITE TIE",ipa:"aɪ",stress:["N","igh","t"],extras:["my","time","like","high","buy","light"]},
+  {word:"Now",phrase:"BROWN COW",ipa:"aʊ",stress:["N","ow",""],extras:["how","out","house","down","sound","mouth"]},
+  {word:"Choice",phrase:"TURQUOISE TOY",ipa:"ɔɪ",stress:["Ch","oi","ce"],extras:["boy","join","voice","oil","enjoy","point"]}
+];
+
+const CV_ANSWER={Meet:"GREEN TEA",Fish:"SILVER PIN",Name:"GRAY DAY",Bread:"RED PEPPER",Class:"BLACK CAT",Shop:"OLIVE SOCK",Phone:"ROSE BOAT",School:"BLUE MOON",Good:"WOODEN HOOK",Bus:"MUSTARD CUP",First:"PURPLE SHIRT",Four:"ORANGE DOOR",Night:"WHITE TIE",Now:"BROWN COW",Choice:"TURQUOISE TOY"};
+
+function cvShuffle(a,rnd){rnd=rnd||Math.random;a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function cvColor(phrase){return CV_COLORS.find(c=>c.phrase===phrase);}
+function cvCard(word){return CV_CARDS.find(c=>c.word===word);}
+
+function pickColorChoices(phrase,n,rnd){
+  n=n||4;
+  const all=CV_COLORS.map(c=>c.phrase).filter(p=>p!==phrase);
+  return cvShuffle([phrase].concat(cvShuffle(all,rnd).slice(0,n-1)),rnd);
+}
+function pickWordChoices(word,n,rnd){
+  n=n||4;
+  const all=CV_CARDS.map(c=>c.word).filter(w=>w!==word);
+  return cvShuffle([word].concat(cvShuffle(all,rnd).slice(0,n-1)),rnd);
+}
+function pickSameChoices(card,n,rnd){
+  n=n||4;
+  const answer=cvShuffle(card.extras,rnd)[0];
+  const pool=CV_CARDS.filter(c=>c.word!==card.word).flatMap(c=>c.extras);
+  const dist=cvShuffle(pool,rnd).slice(0,n-1);
+  return{answer,choices:cvShuffle([answer].concat(dist),rnd)};
+}
+function pickVowelQ(mode,card,rnd){
+  if(mode==='vowel-word'){
+    const choices=pickWordChoices(card.word,4,rnd);
+    return{kind:'word',prompt:card.phrase,color:card.phrase,answer:card.word,choices};
+  }
+  if(mode==='vowel-same'){
+    const s=pickSameChoices(card,4,rnd);
+    return{kind:'same',prompt:card.word,color:card.phrase,answer:s.answer,choices:s.choices};
+  }
+  const choices=pickColorChoices(card.phrase,4,rnd);
+  return{kind:'color',prompt:card.word,color:card.phrase,answer:card.phrase,choices};
+}
+
+const VOWELS={CV_COLORS,CV_CARDS,CV_ANSWER,cvColor,cvCard,pickColorChoices,pickWordChoices,pickSameChoices,pickVowelQ,cvShuffle};
 const KEY='vocabFsrs.v1';const OPT={retention:0.9};
 const GRADES=['','Again','Hard','Good','Easy'];
-const MODE_L={flip:'Flashcards',mc:'Multiple choice',rev:'Reverse',cloze:'Fill in the blank',typed:'Fill in the blank (typed)'};
-let st=load();
-function blank(){return{cards:{},log:[],newLimit:30,newDay:'',newDone:0};}
-function load(){try{return Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{});}catch(e){return blank();}}
-function save(){localStorage.setItem(KEY,JSON.stringify(st));}
+const MODE_L={flip:'Flashcards',mc:'Multiple choice',rev:'Reverse',cloze:'Fill in the blank',typed:'Fill in the blank (typed)','vowel-color':'Word → color','vowel-word':'Color → word','vowel-same':'Same sound'};
+const VOCAB_MODES=[['flip','Flashcards'],['mc','Multiple choice'],['rev','Reverse choice'],['cloze','Fill in the blank'],['typed','Fill in the blank (advanced)']];
+const VOWEL_MODES=[['vowel-color','Word → color'],['vowel-word','Color → word'],['vowel-same','Same sound']];
+function blankDeck(id){return{cards:{},log:[],newLimit:id==='vowels'?15:30,newDay:'',newDone:0};}
+function blankRoot(){return{v:2,deck:'vocab',decks:{vocab:blankDeck('vocab'),vowels:blankDeck('vowels')}};}
+function asDeck(d,id){const b=blankDeck(id);if(!d||typeof d!=='object')return b;return Object.assign(b,{cards:d.cards||{},log:Array.isArray(d.log)?d.log:[],newLimit:d.newLimit!=null?d.newLimit:b.newLimit,newDay:d.newDay||'',newDone:d.newDone||0});}
+function migrate(raw){if(!raw||typeof raw!=='object')return blankRoot();if(raw.decks)return{v:2,deck:raw.deck==='vowels'?'vowels':'vocab',decks:{vocab:asDeck(raw.decks.vocab,'vocab'),vowels:asDeck(raw.decks.vowels,'vowels')}};return{v:2,deck:'vocab',decks:{vocab:asDeck(raw,'vocab'),vowels:blankDeck('vowels')}};}
+function load(){try{return migrate(JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){return blankRoot();}}
+function save(){localStorage.setItem(KEY,JSON.stringify(root));}
+let root=load();
+let deckId=root.deck==='vowels'?'vowels':'vocab';
+let st=root.decks[deckId];
+function isVowel(){return deckId==='vowels';}
+function list(){return isVowel()?CV_CARDS:WORDS;}
+function keyOf(it){return isVowel()?it.word:it[0];}
+function defaultMode(){return isVowel()?'vowel-color':'flip';}
+function modeStoreKey(){return isVowel()?'vocabFsrs.vowelMode':'vocabFsrs.mode';}
 const today=()=>new Date().toDateString();
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 function startOfDay(off=0){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+off);return d.getTime();}
 function card(w){return st.cards[w]||FSRS.newCard();}
 function newLeft(){if(st.newDay!==today()){st.newDay=today();st.newDone=0;}return Math.max(0,st.newLimit-st.newDone);}
-function queues(now){now=now||Date.now();const due=[],nw=[];WORDS.forEach(x=>{const c=st.cards[x[0]];if(!c)nw.push(x);else if(c.due<=now)due.push(x);});due.sort((a,b)=>st.cards[a[0]].due-st.cards[b[0]].due);return{due,nw:nw.slice(0,newLeft())};}
+function queues(now){now=now||Date.now();const due=[],nw=[];list().forEach(x=>{const k=keyOf(x),c=st.cards[k];if(!c)nw.push(x);else if(c.due<=now)due.push(x);});due.sort((a,b)=>st.cards[keyOf(a)].due-st.cards[keyOf(b)].due);return{due,nw:nw.slice(0,newLeft())};}
 const $=id=>document.getElementById(id);
-let cur=null,flipped=false,mode=localStorage.getItem('vocabFsrs.mode')||'flip',opts=[],picked=-1,t0=0,lastG=0,cloze=null,typedHint=false,typedText='',typedInfo=null;
+let cur=null,flipped=false,mode=localStorage.getItem(modeStoreKey())||defaultMode(),opts=[],picked=-1,t0=0,lastG=0,cloze=null,typedHint=false,typedText='',typedInfo=null,vowelQ=null;
 let view='study',sortKey='weak',sortDir=1,openWord=null;
-function next(){const q=queues();cur=q.due[0]||q.nw[0]||null;flipped=false;picked=-1;t0=Date.now();cloze=null;typedHint=false;typedText='';typedInfo=null;if(cur){if(mode==='cloze'||mode==='typed'){cloze=pickCloze(cur[0]);opts=mode==='cloze'?cloze.choices:[];}else{const o=WORDS.filter(x=>x!==cur).sort(()=>Math.random()-.5).slice(0,3);o.push(cur);opts=o.sort(()=>Math.random()-.5);}}render();}
+function next(){const q=queues();cur=q.due[0]||q.nw[0]||null;flipped=false;picked=-1;t0=Date.now();cloze=null;typedHint=false;typedText='';typedInfo=null;vowelQ=null;if(cur){if(isVowel()){vowelQ=pickVowelQ(mode,cur);opts=vowelQ.choices;}else if(mode==='cloze'||mode==='typed'){cloze=pickCloze(cur[0]);opts=mode==='cloze'?cloze.choices:[];}else{const o=WORDS.filter(x=>x!==cur).sort(()=>Math.random()-.5).slice(0,3);o.push(cur);opts=o.sort(()=>Math.random()-.5);}}render();}
 function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
 function setView(v){
- view=v;document.body.classList.toggle('on-stats',v==='stats');
+ if(v==='chart'&&!isVowel())v='study';
+ view=v;document.body.classList.toggle('on-stats',v==='stats');document.body.classList.toggle('on-chart',v==='chart');
  $('tabStudy').classList.toggle('on',v==='study');$('tabStats').classList.toggle('on',v==='stats');
+ if($('tabChart')){$('tabChart').classList.toggle('on',v==='chart');$('tabChart').hidden=!isVowel();}
  $('tabStudy').setAttribute('aria-current',v==='study'?'page':'false');
  $('tabStats').setAttribute('aria-current',v==='stats'?'page':'false');
  $('study').hidden=v!=='study';$('statsView').hidden=v!=='stats';
+ if($('chartView'))$('chartView').hidden=v!=='chart';
  if($('studyGlance'))$('studyGlance').hidden=v!=='study';
- render();
+ if(v==='chart')renderChart();else render();
 }
 function retr(c,now){if(!c||!c.S||!c.last)return 0;return FSRS.R(Math.max(0,(now-c.last)/FSRS.DAY),c.S);}
 function mastery(c,now){
@@ -483,10 +601,11 @@ function streak(){
 function wordLogs(w){return st.log.filter(l=>l.w===w);}
 function wordRows(now){
  now=now||Date.now();
- return WORDS.map(([w,pos,def,ex])=>{
+ return list().map(it=>{
+  const w=keyOf(it),meta=isVowel()?{pos:'/'+it.ipa+'/',def:it.phrase,ex:it.extras}:{pos:it[1],def:it[2],ex:it[3]};
   const c=st.cards[w],m=mastery(c,now),logs=wordLogs(w);
   const ok=logs.filter(l=>l.g>1).length;
-  return{w,pos,def,ex,c,m,r:m.r,S:c?c.S:0,D:c?c.D:0,reps:c?c.reps:0,lapses:c?c.lapses:0,pct:logs.length?Math.round(100*ok/logs.length):null,last:c&&c.last||0,due:c?c.due:0,nlog:logs.length};
+  return{w,pos:meta.pos,def:meta.def,ex:meta.ex,c,m,r:m.r,S:c?c.S:0,D:c?c.D:0,reps:c?c.reps:0,lapses:c?c.lapses:0,pct:logs.length?Math.round(100*ok/logs.length):null,last:c&&c.last||0,due:c?c.due:0,nlog:logs.length};
  });
 }
 function chartSvg(){
@@ -510,7 +629,7 @@ function chartSvg(){
 }
 function renderStats(){
  const now=Date.now(),cs=Object.values(st.cards);
- const nNew=WORDS.filter(x=>!st.cards[x[0]]||!st.cards[x[0]].reps).length;
+ const nNew=list().filter(x=>!st.cards[keyOf(x)]||!st.cards[keyOf(x)].reps).length;
  const nL=cs.filter(c=>c.state===1).length,nR=cs.filter(c=>c.state===2).length,nRel=cs.filter(c=>c.state===3).length;
  const endT=startOfDay(1),endTom=startOfDay(2),endW=startOfDay(7);
  const dueToday=cs.filter(c=>c.due<endT).length,dueTom=cs.filter(c=>c.due>=endT&&c.due<endTom).length,dueWeek=cs.filter(c=>c.due<endW).length;
@@ -556,6 +675,7 @@ function render(){
  if(!cur){const nx=Object.values(st.cards).filter(c=>c.due>Date.now()).sort((a,b)=>a.due-b.due)[0];
   $('study').innerHTML='<div class="done"><div class="big">🎉</div><h2>All done for now!</h2><p>'+(nx?'Next card due in '+FSRS.fmt(nx.due-Date.now())+'.':'')+'</p></div>';
   if(nx){clearTimeout(window._t);window._t=setTimeout(()=>{if(view==='study')next();},Math.min(nx.due-Date.now()+500,3.6e6));}return;}
+ if(isVowel())return renderVowel();
  const [w,pos,def,ex]=cur;const c=card(w);if(mode==='typed')return renderTyped(w,pos,def,c);if(mode==='cloze')return renderCloze(w,pos,def,c);if(mode!=='flip')return renderMC(w,pos,def,ex,c);
  let h='<div class="card" id="cardEl"><div class="tag">'+(st.cards[w]?['New','Learning','Review','Relearning'][c.state]:'New')+'</div><div class="word">'+esc(w)+' <button class="spk" id="spk" title="Speak">🔊</button></div>';
  if(flipped)h+='<div class="back"><div class="pos">'+esc(pos)+'</div><div class="def">'+esc(def)+'</div><ul>'+ex.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>';
@@ -568,6 +688,49 @@ function render(){
  document.querySelectorAll('.r').forEach(b=>b.onclick=()=>rate(+b.dataset.g));
 }
 
+
+
+function highlightWord(item){return esc(item.stress[0])+'<mark class="vow">'+esc(item.stress[1])+'</mark>'+esc(item.stress[2]||'');}
+function swatch(phrase){const c=cvColor(phrase)||{hex:'#888'};const light=phrase==='WHITE TIE'||phrase==='SILVER PIN'||phrase==='GRAY DAY';return '<span class="swatch'+(light?' light':'')+'" style="background:'+c.hex+'" title="'+esc(phrase)+'"></span>';}
+function speakVowel(word,phrase){try{speechSynthesis.cancel();const a=new SpeechSynthesisUtterance(word),b=new SpeechSynthesisUtterance(phrase);a.lang=b.lang='en-US';a.onend=()=>speechSynthesis.speak(b);speechSynthesis.speak(a);}catch(e){}}
+function renderVowel(){
+ const item=cur,fs=card(item.word),ans=picked>=0,q=vowelQ;
+ const tag=(st.cards[item.word]?['New','Learning','Review','Relearning'][fs.state]:'New');
+ let prompt=q.kind==='word'?'<div class="cv-phrase" id="cvPrompt">'+swatch(item.phrase)+'<span>'+esc(item.phrase)+'</span></div><div class="cv-ipa">/'+esc(item.ipa)+'/</div>':'<div class="word cv-word" id="cvPrompt">'+esc(item.word)+' <button class="spk" id="spkQ" title="Speak">🔊</button></div>';
+ let h='<div class="card mc"><div class="tag">'+tag+' · '+(q.kind==='color'?'pick the color vowel':q.kind==='word'?'pick the word with this sound':'pick another word with the same sound')+'</div>'+prompt+'<p class="cv-tip">Focus on the sound, not the spelling.</p>';
+ h+='<div class="opts">'+q.choices.map((o,i)=>{const lab=q.kind==='color'?swatch(o)+esc(o):esc(o);return '<button class="opt'+(ans?(o===q.answer?' ok':i===picked?' bad':''):'')+'" data-i="'+i+'"><kbd>'+(i+1)+'</kbd> '+lab+'</button>';}).join('')+'</div>';
+ if(ans){h+='<div class="back cv-back"><div class="res '+(lastG>1?'okt':'badt')+'">'+(lastG>1?'✓ Correct':'✗ Not quite')+' — counted as '+GRADES[lastG]+'</div>';
+  h+='<div class="cv-answer"><span class="cv-stress">'+highlightWord(item)+'</span></div>';
+  h+='<div class="cv-phrase">'+swatch(item.phrase)+'<span>'+esc(item.phrase)+'</span> <span class="cv-ipa">/'+esc(item.ipa)+'/</span> <button class="spk" id="spk" title="Speak">🔊</button></div>';
+  if(q.kind==='same')h+='<p class="cv-same">'+esc(item.word)+' and '+esc(q.answer)+' both have the '+esc(item.phrase)+' vowel.</p>';
+  h+='<button class="primary" id="cont">Continue <kbd>Space</kbd></button></div>';}
+ h+='</div>';$('study').innerHTML=h;
+ const speak=()=>speakVowel(item.word,item.phrase);
+ const s=$('spk');if(s)s.onclick=e=>{e.stopPropagation();speak();};
+ const qbtn=$('spkQ');if(qbtn)qbtn.onclick=e=>{e.stopPropagation();try{const u=new SpeechSynthesisUtterance(item.word);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(err){}};
+ if(ans)$('cont').onclick=next;else document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
+}
+function renderChart(){
+ let h='<div class="panel cv-intro"><h2>The Color Vowel® Chart</h2><p>Identify the stressed syllable and its vowel sound. <strong>Focus on the sound, not the spelling.</strong></p><p>Example: <em>teacher</em> → TEA-cher → GREEN TEA. Practice saying each word and think of another word with the same Color Vowel.</p><p class="cv-attr">Color Vowel® is a pronunciation system by Karen Taylor and Shirley Thompson.</p></div><div class="cv-grid" id="cvGrid">';
+ CV_COLORS.forEach(col=>{
+  const sheet=col.sheet?cvCard(col.sheet):null;
+  h+='<div class="cv-cell" data-phrase="'+esc(col.phrase)+'"><div class="cv-phrase">'+swatch(col.phrase)+'<strong>'+esc(col.phrase)+'</strong></div><div class="cv-ipa">/'+esc(col.ipa)+'/</div>';
+  if(sheet)h+='<div class="cv-sheet">Sheet word: <span class="cv-stress">'+highlightWord(sheet)+'</span></div><div class="cv-ex">'+sheet.extras.map(esc).join(', ')+'</div>';
+  else h+='<div class="cv-sheet">Not on this practice table</div><div class="cv-ex">'+((col.extras||[]).map(esc).join(', ')||'')+'</div>';
+  h+='</div>';
+ });
+ h+='</div>';$('chartView').innerHTML=h;
+}
+function fillModes(){const list=isVowel()?VOWEL_MODES:VOCAB_MODES;if(!list.some(x=>x[0]===mode))mode=defaultMode();$('mode').innerHTML=list.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('');$('mode').value=mode;}
+function updateChrome(){
+ const t=$('appTitle');if(t)t.textContent=isVowel()?'🎨 Color Vowel Practice':'📚 Be Sure You Know These Words';
+ document.querySelectorAll('#decks [data-deck]').forEach(b=>b.classList.toggle('on',b.dataset.deck===deckId));
+ if($('tabChart'))$('tabChart').hidden=!isVowel();
+ const h=$('hint');
+ if(h)h.innerHTML=isVowel()?'1–4 to answer · Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Focus on the sound, not the spelling · Color Vowel®: Taylor &amp; Thompson · Scheduling: FSRS-5, 90% target retention':'Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Advanced: type the word (Enter to check, hint shows the first letter) · Scheduling: FSRS-5, 90% target retention';
+ document.body.classList.toggle('on-vowels',isVowel());
+}
+function setDeck(id){if(id!=='vocab'&&id!=='vowels')return;deckId=id;root.deck=id;st=root.decks[id];mode=localStorage.getItem(modeStoreKey())||defaultMode();fillModes();updateChrome();if($('limit'))$('limit').value=st.newLimit;openWord=null;if(view==='chart'&&!isVowel())view='study';save();if(view==='chart')setView('chart');else if(view==='stats')setView('stats');else next();}
 
 function renderTyped(w,pos,def,c){
  const ans=picked>=0;
@@ -620,16 +783,17 @@ function renderMC(w,pos,def,ex,c){const rev=mode==='rev',ans=picked>=0;
  h+='</div>';$('study').innerHTML=h;const s=$('spk');if(s)s.onclick=e=>{e.stopPropagation();speak(w);};
  if(ans)$('cont').onclick=next;else document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));}
 function pick(i){if(!cur||picked>=0||i>=opts.length)return;picked=i;const sec=(Date.now()-t0)/1000;
- const ok=mode==='cloze'?opts[i]===cloze.ans:opts[i]===cur;
- lastG=ok?(sec<4?4:sec>15?2:3):1;flipped=true;const w=cur[0];rate(lastG,true);if(mode==='mc'||mode==='cloze'||lastG>1)speak(mode==='cloze'?cloze.item.ans:w);}
+ const ok=isVowel()?opts[i]===vowelQ.answer:mode==='cloze'?opts[i]===cloze.ans:opts[i]===cur;
+ lastG=ok?(sec<4?4:sec>15?2:3):1;flipped=true;const w=isVowel()?cur.word:cur[0];rate(lastG,true);
+ if(isVowel())speakVowel(cur.word,cur.phrase);else if(mode==='mc'||mode==='cloze'||lastG>1)speak(mode==='cloze'?cloze.item.ans:w);}
 function flip(){if(view!=='study')return;if(cur&&!flipped){flipped=true;render();}}
-function rate(g,mc){if(!cur||!flipped||(mode!=='flip'&&!mc))return;const w=cur[0],isNew=!st.cards[w],now=Date.now();const prev=card(w);
+function rate(g,mc){if(!cur||!flipped||(mode!=='flip'&&!mc))return;const w=isVowel()?cur.word:cur[0],isNew=!st.cards[w],now=Date.now();const prev=card(w);
  const r=FSRS.schedule(prev,g,now,OPT);st.cards[w]=r.card;if(isNew){newLeft();st.newDone++;}
  st.log.push({w,g,t:now,s:prev.state,m:mode});save();if(mc)render();else next();}
 function speak(w){try{const u=new SpeechSynthesisUtterance(w.replace(' / ',', '));u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
 function stats(){const cs=Object.values(st.cards),t=new Date();t.setHours(24,0,0,0);
  if(!$('sLearned'))return;
- $('sLearned').textContent=cs.filter(c=>c.state===2).length+' / '+WORDS.length;
+ $('sLearned').textContent=cs.filter(c=>c.state===2).length+' / '+list().length;
  $('sSeen').textContent=cs.length;
  $('sTom').textContent=cs.filter(c=>c.due<t.getTime()+864e5).length;
  const ret=retention();$('sRet').textContent=ret==null?'—':ret+'%';
@@ -648,13 +812,17 @@ document.addEventListener('keydown',e=>{
  if(mode!=='flip'){if(/^[1-4]$/.test(e.key))pick(+e.key-1);else if((e.code==='Space'||e.key==='Enter')&&picked>=0){e.preventDefault();next();}return;}
  if(e.code==='Space'||e.key==='Enter'){e.preventDefault();flip();}else if(/^[1-4]$/.test(e.key))rate(+e.key);
 });
-$('reset').onclick=()=>{if(confirm('Reset all progress?')){st=blank();openWord=null;save();next();}};
-$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(st,null,1)],{type:'application/json'}));a.download='vocab-fsrs-progress.json';a.click();};
+$('reset').onclick=()=>{if(confirm('Reset progress for the '+(isVowel()?'Color Vowels':'Vocabulary')+' deck?')){root.decks[deckId]=blankDeck(deckId);st=root.decks[deckId];openWord=null;save();if($('limit'))$('limit').value=st.newLimit;next();}};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(root,null,1)],{type:'application/json'}));a.download='vocab-fsrs-progress.json';a.click();};
 $('import').onclick=()=>$('file').click();
-$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.cards)throw 0;st=Object.assign(blank(),d);if(!Array.isArray(st.log))st.log=[];save();next();alert('Progress imported.');}catch(x){alert('Not a valid progress file.');}});};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!(d.decks||d.cards))throw 0;root=migrate(d);deckId=root.deck;st=root.decks[deckId];mode=localStorage.getItem(modeStoreKey())||defaultMode();fillModes();updateChrome();if($('limit'))$('limit').value=st.newLimit;save();next();alert('Progress imported.');}catch(x){alert('Not a valid progress file.');}});};
 $('limit').value=st.newLimit;$('limit').onchange=e=>{st.newLimit=Math.max(0,+e.target.value||0);save();next();};
-$('mode').value=mode;$('mode').onchange=e=>{mode=e.target.value;localStorage.setItem('vocabFsrs.mode',mode);if(view==='study')next();};
+fillModes();updateChrome();
+$('mode').onchange=e=>{mode=e.target.value;localStorage.setItem(modeStoreKey(),mode);if(view==='study')next();};
+document.querySelectorAll('#decks [data-deck]').forEach(b=>b.onclick=()=>setDeck(b.dataset.deck));
 $('tabStudy').onclick=()=>setView('study');
 $('tabStats').onclick=()=>setView('stats');
+if($('tabChart'))$('tabChart').onclick=()=>setView('chart');
+save();
 next();
 </script></body></html>

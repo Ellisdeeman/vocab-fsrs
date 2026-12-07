@@ -66,13 +66,37 @@ mark.fill{background:rgba(91,91,214,.18);color:var(--acc);font-weight:700;paddin
 .typed-row .ghost{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .typed-hint{width:100%;text-align:left;color:var(--acc);font-size:.95rem;margin:0}
 .guess{color:var(--shaky);font-weight:600}
+
+.swatch{display:inline-block;width:.95em;height:.95em;border-radius:50%;vertical-align:-.12em;margin-right:.4em;border:1px solid rgba(0,0,0,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.swatch.light{border-color:rgba(0,0,0,.35)}
+@media(prefers-color-scheme:dark){.swatch{border-color:rgba(255,255,255,.25)}.swatch.light{border-color:rgba(255,255,255,.55)}}
+mark.vow{background:rgba(91,91,214,.2);color:var(--acc);font-weight:700;padding:0 .08em;border-radius:3px}
+@media(prefers-color-scheme:dark){mark.vow{background:rgba(139,139,255,.25)}}
+.cv-tip{font-size:.85rem;color:var(--mut);margin:4px 0 10px;font-style:italic}
+.cv-phrase{font-size:1.25rem;font-weight:700;display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap}
+.cv-ipa{color:var(--acc);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin:4px 0}
+.cv-answer{font-size:2rem;font-weight:700;margin:8px 0}
+.cv-same,.cv-attr{color:var(--mut);font-size:.9rem}
+.cv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.cv-cell{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--sh)}
+.cv-cell .cv-phrase{justify-content:flex-start;font-size:1rem}
+.cv-sheet{margin-top:6px}.cv-ex{color:var(--mut);font-size:.85rem;margin-top:2px}
+body.on-chart #study,body.on-chart #studyGlance,body.on-chart .hint,#chartView[hidden]{display:none}
+#chartView{margin-bottom:16px}
+.decks{margin-right:4px}
+.cv-intro p{margin:6px 0}
 </style></head><body><main>
 <header>
-  <h1>📚 Be Sure You Know These Words</h1>
+  <h1 id="appTitle">📚 Be Sure You Know These Words</h1>
   <div class="pills">
+    <nav class="tabs decks" id="decks" aria-label="Decks">
+      <button type="button" class="tab on" data-deck="vocab">Vocabulary</button>
+      <button type="button" class="tab" data-deck="vowels">Color Vowels</button>
+    </nav>
     <nav class="tabs" aria-label="App sections">
       <button type="button" class="tab on" id="tabStudy">Study</button>
       <button type="button" class="tab" id="tabStats">Stats</button>
+      <button type="button" class="tab" id="tabChart" hidden>Chart</button>
     </nav>
     <select id="mode" class="pill" aria-label="Study mode"><option value="flip">Flashcards</option><option value="mc">Multiple choice</option><option value="rev">Reverse choice</option><option value="cloze">Fill in the blank</option><option value="typed">Fill in the blank (advanced)</option></select>
     <span class="pill">Due <b id="due">0</b></span>
@@ -81,7 +105,8 @@ mark.fill{background:rgba(91,91,214,.18);color:var(--acc);font-weight:700;paddin
 </header>
 <section id="study"></section>
 <section id="statsView" hidden></section>
+<section id="chartView" hidden></section>
 <div class="stats" id="studyGlance"><div class="stat"><b id="sLearned">0</b><small>in review</small></div><div class="stat"><b id="sSeen">0</b><small>cards seen</small></div><div class="stat"><b id="sTom">0</b><small>due by tomorrow</small></div><div class="stat"><b id="sRet">—</b><small>retention</small></div><div class="stat"><b id="sToday">0</b><small>reviews today</small></div></div>
 <div class="tools"><label>New/day <input id="limit" type="number" min="0" max="999"></label><button id="export">Export</button><button id="import">Import</button><button id="reset">Reset progress</button><input id="file" type="file" accept=".json,application/json" hidden></div>
-<p class="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Advanced: type the word (Enter to check, hint shows the first letter) · Scheduling: FSRS-5, 90% target retention</p>
+<p class="hint" id="hint">Space = flip · 1 Again · 2 Hard · 3 Good · 4 Easy · Multiple choice: 1–4 to answer, Space to continue (wrong = Again, correct = Good, fast &lt;4s = Easy, slow &gt;15s = Hard) · Fill in the blank: pick the word that completes the sentence · Advanced: type the word (Enter to check, hint shows the first letter) · Scheduling: FSRS-5, 90% target retention</p>
 </main><script>

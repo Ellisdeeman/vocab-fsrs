@@ -4,7 +4,7 @@ const html=fs.existsSync('index.html')?'index.html':'vocab-fsrs.html';
 const dom=new JSDOM(fs.readFileSync(html,'utf8'),{runScripts:'dangerously',url:'http://localhost/',beforeParse(w){w.addEventListener('error',e=>errs.push(e.message||String(e)));w.confirm=()=>true;w.alert=()=>{};}});
 const w=dom.window,d=w.document;
 const k=key=>d.dispatchEvent(new w.KeyboardEvent('keydown',{key,code:key===' '?'Space':key==='Enter'?'Enter':'',bubbles:true}));
-function saved(){return JSON.parse(w.localStorage.getItem('vocabFsrs.v1'));}
+function saved(){const raw=JSON.parse(w.localStorage.getItem('vocabFsrs.v1'));if(raw&&raw.decks){const id=raw.deck||'vocab';return Object.assign({root:raw,deck:id},raw.decks[id]);}return raw;}
 function fail(msg){throw new Error(msg+(errs.length?' | JS errors: '+errs.join('; '):''));}
 
 // --- flashcards ---
@@ -268,3 +268,84 @@ console.log('typed idk ->',out.res);
 
 if(errs.length)fail('JS errors after typed tests');
 console.log('TYPED UI OK');
+
+
+// --- Color Vowel deck ---
+const vocabLog=saved().log.length;
+const vocabCards=Object.keys(saved().cards).length;
+const vowBtn=[...d.querySelectorAll('#decks [data-deck]')].find(b=>b.dataset.deck==='vowels');
+if(!vowBtn)fail('missing Color Vowels deck switcher');
+vowBtn.click();
+if(d.getElementById('appTitle').textContent.indexOf('Color Vowel')<0)fail('title should switch: '+d.getElementById('appTitle').textContent);
+if(d.getElementById('tabChart').hidden)fail('Chart tab should show on Color Vowels');
+if(+d.getElementById('new').textContent!==15)fail('expected 15 new vowel cards, got '+d.getElementById('new').textContent);
+if(!d.getElementById('mode').querySelector('option[value="vowel-color"]'))fail('default vowel modes missing');
+if(d.getElementById('mode').value!=='vowel-color')fail('default vowel mode should be word → color');
+if(d.querySelectorAll('.opt').length!==4)fail('vowel MC should have 4 options');
+if(!d.querySelector('.swatch'))fail('color options need a swatch');
+if(!d.querySelector('.cv-tip')||!/Focus on the sound/i.test(d.querySelector('.cv-tip').textContent))fail('missing sound-not-spelling reminder');
+const prompt=d.querySelector('#cvPrompt').textContent.replace(' 🔊','').trim();
+const card=w.eval('CV_CARDS').find(c=>c.word===prompt);
+if(!card)fail('prompt word not in sheet: '+prompt);
+console.log('vowel word→color',prompt,'→',card.phrase,'opts',[...d.querySelectorAll('.opt')].map(b=>b.textContent.trim()).join(' | '));
+
+const wrong=[...d.querySelectorAll('.opt')].findIndex(b=>!b.textContent.includes(card.phrase));
+k(String(wrong+1));
+const vres=d.querySelector('.res');
+if(!vres||!vres.textContent.includes('Again'))fail('wrong color should be Again: '+(vres&&vres.textContent));
+if(!d.querySelector('mark.vow'))fail('stressed vowel should be highlighted');
+if(!d.querySelector('.cv-phrase')||!d.querySelector('.cv-phrase').textContent.includes(card.phrase))fail('key phrase missing after answer');
+if(!d.querySelector('.cv-ipa')||!d.querySelector('.cv-ipa').textContent.includes(card.ipa))fail('IPA missing');
+if(!d.querySelector('.cv-back #spk'))fail('speak button missing after vowel answer');
+const vlog=saved();
+if(vlog.deck!=='vowels')fail('saved deck should be vowels, got '+vlog.deck);
+if(!vlog.cards[prompt]||vlog.log.slice(-1)[0].m!=='vowel-color'||vlog.log.slice(-1)[0].g!==1)fail('vowel log: '+JSON.stringify(vlog.log.slice(-1)[0]));
+if(vlog.root.decks.vocab.log.length!==vocabLog)fail('vocab log should be unchanged after vowel review');
+console.log('vowel wrong ->',vres.textContent,'| highlight',d.querySelector('mark.vow').textContent);
+
+k(' ');
+// color → word
+const modeSel=d.getElementById('mode');
+modeSel.value='vowel-word';modeSel.dispatchEvent(new w.Event('change'));
+if(!d.querySelector('.cv-phrase'))fail('color→word should show the color phrase');
+const phrase=d.querySelector('#cvPrompt').textContent.trim();
+const card2=w.eval('CV_CARDS').find(c=>c.phrase===phrase);
+const wi=[...d.querySelectorAll('.opt')].findIndex(b=>b.textContent.includes(card2.word));
+k(String(wi+1));
+if(!d.querySelector('.res').textContent.includes('Correct'))fail('correct color→word failed: '+d.querySelector('.res').textContent);
+if(saved().log.slice(-1)[0].m!=='vowel-word')fail('log mode vowel-word');
+console.log('vowel color→word',phrase,'->',card2.word,d.querySelector('.res').textContent);
+k(' ');
+
+// same sound
+modeSel.value='vowel-same';modeSel.dispatchEvent(new w.Event('change'));
+const sameWord=d.querySelector('#cvPrompt').textContent.replace(' 🔊','').trim();
+const sameCard=w.eval('CV_CARDS').find(c=>c.word===sameWord);
+const sameOpts=[...d.querySelectorAll('.opt')].map(b=>b.textContent.replace(/^\s*\d+\s*/,'').trim());
+const hits=sameOpts.filter(o=>sameCard.extras.includes(o));
+if(hits.length!==1)fail('same-sound should have exactly one right extra, got '+hits+' in '+sameOpts);
+k(String(sameOpts.indexOf(hits[0])+1));
+if(!d.querySelector('.res').textContent.includes('Correct'))fail('same-sound correct failed');
+if(saved().log.slice(-1)[0].m!=='vowel-same')fail('log mode vowel-same');
+console.log('vowel same-sound',sameWord,'->',hits[0],d.querySelector('.res').textContent);
+
+// chart
+d.getElementById('tabChart').click();
+if(d.getElementById('chartView').hidden)fail('chart still hidden');
+const cvCells=d.querySelectorAll('#cvGrid .cv-cell');
+if(cvCells.length!==17)fail('chart should list 17 colors, got '+cvCells.length);
+const phrases=[...cvCells].map(c=>c.dataset.phrase);
+if(!phrases.includes('AUBURN DOG')||!phrases.includes('CAR STAR')||!phrases.includes('GREEN TEA'))fail('chart missing colors: '+phrases.slice(0,5));
+if(!d.querySelector('#chartView mark.vow'))fail('chart should highlight sheet-word vowels');
+console.log('chart colors',cvCells.length);
+
+// back to vocab: progress intact
+d.querySelector('#decks [data-deck="vocab"]').click();
+if(d.getElementById('appTitle').textContent.indexOf('Be Sure You Know')<0)fail('did not return to vocab');
+if(!d.getElementById('tabChart').hidden)fail('chart tab should hide on vocab');
+const back=saved();
+if(back.deck!=='vocab')fail('deck should be vocab');
+if(Object.keys(back.cards).length!==vocabCards)fail('vocab cards changed: '+Object.keys(back.cards).length+' vs '+vocabCards);
+if(back.log.length!==vocabLog)fail('vocab log changed');
+if(!back.root.decks.vowels.log.length)fail('vowel progress should still be stored');
+console.log('VOWEL UI OK — vocab preserved,',back.root.decks.vowels.log.length,'vowel reviews');
