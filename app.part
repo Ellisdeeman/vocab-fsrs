@@ -168,23 +168,25 @@ function render(){
 
 
 function highlightWord(item){return esc(item.stress[0])+'<mark class="vow">'+esc(item.stress[1])+'</mark>'+esc(item.stress[2]||'');}
-function swatch(phrase){const c=cvColor(phrase)||{hex:'#888'};const light=phrase==='WHITE TIE'||phrase==='SILVER PIN'||phrase==='GRAY DAY';return '<span class="swatch'+(light?' light':'')+'" style="background:'+c.hex+'" title="'+esc(phrase)+'"></span>';}
+function swatch(key){const c=cvColor(key)||{hex:'#888',phrase:key};const light=c.id==='white'||c.id==='silver'||c.id==='gray';return '<span class="swatch'+(light?' light':'')+'" style="background:'+c.hex+'" title="'+esc(c.phrase||key)+'"></span>';}
 function speakVowel(word,phrase){try{speechSynthesis.cancel();const a=new SpeechSynthesisUtterance(word),b=new SpeechSynthesisUtterance(phrase);a.lang=b.lang='en-US';a.onend=()=>speechSynthesis.speak(b);speechSynthesis.speak(a);}catch(e){}}
 function renderVowel(){
  const item=cur,fs=card(item.word),ans=picked>=0,q=vowelQ;
  const tag=(st.cards[item.word]?['New','Learning','Review','Relearning'][fs.state]:'New');
- let prompt=q.kind==='word'?'<div class="cv-phrase" id="cvPrompt">'+swatch(item.phrase)+'<span>'+esc(item.phrase)+'</span></div><div class="cv-ipa">/'+esc(item.ipa)+'/</div>':'<div class="word cv-word" id="cvPrompt">'+esc(item.word)+' <button class="spk" id="spkQ" title="Speak">🔊</button></div>';
+ const shown=q.promptWord||item.word;
+ let prompt=q.kind==='word'?'<div class="cv-phrase" id="cvPrompt">'+swatch(item.phrase)+'<span>'+esc(q.colorName||colorName(item.phrase))+'</span></div>':'<div class="word cv-word" id="cvPrompt">'+esc(shown)+' <button class="spk" id="spkQ" title="Speak">🔊</button></div>';
  let h='<div class="card mc"><div class="tag">'+tag+' · '+(q.kind==='color'?'pick the color vowel':q.kind==='word'?'pick the word with this sound':'pick another word with the same sound')+'</div>'+prompt+'<p class="cv-tip">Focus on the sound, not the spelling.</p>';
  h+='<div class="opts">'+q.choices.map((o,i)=>{const lab=q.kind==='color'?swatch(o)+esc(o):esc(o);return '<button class="opt'+(ans?(o===q.answer?' ok':i===picked?' bad':''):'')+'" data-i="'+i+'"><kbd>'+(i+1)+'</kbd> '+lab+'</button>';}).join('')+'</div>';
  if(ans){h+='<div class="back cv-back"><div class="res '+(lastG>1?'okt':'badt')+'">'+(lastG>1?'✓ Correct':'✗ Not quite')+' — counted as '+GRADES[lastG]+'</div>';
-  h+='<div class="cv-answer"><span class="cv-stress">'+highlightWord(item)+'</span></div>';
+  const also=shown.toLowerCase()!==item.word.toLowerCase()?'<span class="cv-prompt-word">'+esc(shown)+'</span> <span class="cv-also">like </span>':'';
+  h+='<div class="cv-answer"><span class="cv-stress">'+also+highlightWord(item)+'</span></div>';
   h+='<div class="cv-phrase">'+swatch(item.phrase)+'<span>'+esc(item.phrase)+'</span> <span class="cv-ipa">/'+esc(item.ipa)+'/</span> <button class="spk" id="spk" title="Speak">🔊</button></div>';
-  if(q.kind==='same')h+='<p class="cv-same">'+esc(item.word)+' and '+esc(q.answer)+' both have the '+esc(item.phrase)+' vowel.</p>';
+  if(q.kind==='same')h+='<p class="cv-same">'+esc(shown)+' and '+esc(q.answer)+' both have the '+esc(item.phrase)+' vowel.</p>';
   h+='<button class="primary" id="cont">Continue <kbd>Space</kbd></button></div>';}
  h+='</div>';$('study').innerHTML=h;
- const speak=()=>speakVowel(item.word,item.phrase);
+ const speak=()=>speakVowel(shown,item.phrase);
  const s=$('spk');if(s)s.onclick=e=>{e.stopPropagation();speak();};
- const qbtn=$('spkQ');if(qbtn)qbtn.onclick=e=>{e.stopPropagation();try{const u=new SpeechSynthesisUtterance(item.word);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(err){}};
+ const qbtn=$('spkQ');if(qbtn)qbtn.onclick=e=>{e.stopPropagation();try{const u=new SpeechSynthesisUtterance(shown);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(err){}};
  if(ans)$('cont').onclick=next;else document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
 }
 function renderChart(){if(isStress()){renderStressGuide();return;}

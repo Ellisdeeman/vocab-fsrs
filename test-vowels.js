@@ -1,5 +1,5 @@
 const assert=require('assert');
-const {CV_COLORS,CV_CARDS,CV_ANSWER,cvColor,pickColorChoices,pickWordChoices,pickSameChoices,pickVowelQ}=require('./vowels.js');
+const {CV_COLORS,CV_CARDS,CV_ANSWER,cvColor,colorName,choiceColors,bankWords,pickColorChoices,pickWordChoices,pickSameChoices,pickVowelQ,CV_LAST}=require('./vowels.js');
 
 const expected={
   Meet:"GREEN TEA",Fish:"SILVER PIN",Name:"GRAY DAY",Bread:"RED PEPPER",Class:"BLACK CAT",
@@ -23,7 +23,8 @@ for(const [word,phrase] of Object.entries(expected)){
   assert.equal(col.ipa,card.ipa);
   assert(card.stress&&card.stress[1], word+' needs a highlighted vowel');
   assert.equal((card.stress[0]+card.stress[1]+card.stress[2]).toLowerCase(), word.toLowerCase(), 'stress parts should rebuild '+word);
-  assert(card.extras.length>=4&&card.extras.length<=6, word+' extras should be 4-6, got '+card.extras.length);
+  assert(card.extras.length>=8, word+' extras should be at least 8, got '+card.extras.length);
+  assert.equal(colorName(phrase), CV_COLORS.find(c=>c.phrase===phrase).name);
 }
 
 // extra bank: unique across colors, no sheet-word collisions, no self-duplicates
@@ -40,36 +41,99 @@ for(const c of CV_CARDS){
   }
 }
 
+// one-word color labels; CAR STAR is chart-only
+const NAMES=choiceColors().map(c=>c.name);
+assert.equal(NAMES.length,16,'15 practice colors + Auburn, no Car/Star');
+assert(NAMES.includes('Wooden')&&NAMES.includes('Mustard')&&NAMES.includes('Turquoise')&&NAMES.includes('Auburn'));
+assert(!NAMES.includes('Star')&&!NAMES.includes('Car'));
+assert.equal(colorName('GREEN TEA'),'Green');
+assert.equal(colorName('WOODEN HOOK'),'Wooden');
+assert.equal(colorName('MUSTARD CUP'),'Mustard');
+assert.equal(colorName('CAR STAR'),'Star'); // chart only
+for(const n of NAMES)assert(!n.includes(' '), 'color name must be one word: '+n);
+
+// extra bank also unique vs auburn/car extras
+for(const col of CV_COLORS){
+  if(!col.extras)continue;
+  for(const e of col.extras){
+    assert(!sheet.has(e.toLowerCase()), 'chart extra "'+e+'" is a sheet word');
+    if(seen.has(e.toLowerCase())&&!col.sheet) throw new Error('chart extra "'+e+'" also used as a practice extra');
+  }
+}
+
+function assertOneCorrect(choices,answer,label){
+  assert.equal(choices.length,4,label+' length '+choices);
+  assert.equal(choices.filter(x=>x===answer).length,1,label+' needs exactly one correct: '+choices);
+  assert.equal(new Set(choices.map(x=>x.toLowerCase())).size,4,'duplicate choices '+label+': '+choices);
+}
+
 // sampled choice sets
 for(const card of CV_CARDS){
-  for(let i=0;i<60;i++){
-    const cols=pickColorChoices(card.phrase,4);
-    assert.equal(cols.length,4);
-    assert.equal(cols.filter(p=>p===card.phrase).length,1,'right color must appear once: '+cols);
-    assert.equal(new Set(cols).size,4,'duplicate color choices '+cols);
-
-    const words=pickWordChoices(card.word,4);
-    assert.equal(words.filter(w=>w===card.word).length,1);
-    assert.equal(new Set(words).size,4);
-
-    const same=pickSameChoices(card,4);
-    assert.equal(same.choices.length,4);
-    assert.equal(same.choices.filter(x=>x===same.answer).length,1);
-    assert(card.extras.includes(same.answer), 'same-sound answer must be from this color bank');
-    const others=same.choices.filter(x=>x!==same.answer);
-    for(const d of others){
-      assert(!card.extras.includes(d), 'same-sound distractor "'+d+'" also has '+card.phrase);
-      const owner=CV_CARDS.find(c=>c.extras.includes(d));
-      assert(owner&&owner.word!==card.word, 'bad same-sound distractor '+d);
+  for(const k of Object.keys(CV_LAST))delete CV_LAST[k];
+  const colorSets=new Set(), wordSets=new Set(), sameSets=new Set();
+  const colorPrompts=new Set(), wordAnswers=new Set();
+  let prevColor=null, prevWord=null, prevSame=null;
+  for(let i=0;i<40;i++){
+    const cols=pickColorChoices(card,4,undefined,prevColor);
+    assertOneCorrect(cols.choices,cols.answer,card.word+' color');
+    assert.equal(cols.answer,colorName(card.phrase));
+    for(const c of cols.choices){
+      assert(!c.includes(' '),'color choice must be one word: '+c);
+      assert(c!=='Star'&&c!=='Car'&&c!=='CAR STAR','CAR STAR must not be a color option: '+cols.choices);
+      assert(NAMES.includes(c),'unknown color choice '+c);
     }
-    assert.equal(new Set(same.choices).size,4,'duplicate same-sound choices');
+    assert.notEqual(cols.distKey,prevColor,'repeated color distractors for '+card.word+': '+cols.distKey);
+    colorSets.add(cols.distKey);
+    prevColor=cols.distKey;
+
+    const words=pickWordChoices(card,4,undefined,prevWord);
+    assertOneCorrect(words.choices,words.answer,card.word+' word');
+    assert(bankWords(card).includes(words.answer),'color→word answer must be from this bank');
+    for(const d of words.choices.filter(x=>x!==words.answer)){
+      assert(!bankWords(card).includes(d),'word distractor "'+d+'" also has '+card.phrase);
+    }
+    assert.notEqual(words.distKey,prevWord,'repeated word distractors for '+card.word);
+    wordSets.add(words.distKey);
+    wordAnswers.add(words.answer);
+    prevWord=words.distKey;
+
+    const same=pickSameChoices(card,4,undefined,prevSame);
+    assertOneCorrect(same.choices,same.answer,card.word+' same');
+    assert(bankWords(card).includes(same.answer),'same-sound answer must be from this color bank');
+    assert(bankWords(card).includes(same.prompt),'same-sound prompt must be from this color bank');
+    assert.notEqual(same.prompt,same.answer,'same-sound prompt and answer should differ');
+    assert(!same.choices.includes(same.prompt),'prompt should not also be a choice');
+    for(const d of same.choices.filter(x=>x!==same.answer)){
+      assert(!bankWords(card).includes(d),'same-sound distractor "'+d+'" also has '+card.phrase);
+    }
+    assert.notEqual(same.distKey,prevSame,'repeated same-sound distractors for '+card.word);
+    sameSets.add(same.distKey);
+    prevSame=same.distKey;
 
     for(const mode of ['vowel-color','vowel-word','vowel-same']){
       const q=pickVowelQ(mode,card);
-      assert.equal(q.choices.length,4);
-      assert.equal(q.choices.filter(x=>x===q.answer).length,1, mode+' '+card.word+' '+q.choices);
+      assertOneCorrect(q.choices,q.answer,mode+' '+card.word);
+      assert.equal(q.sheet,card.word,'FSRS card stays the sheet word');
+      assert.equal(q.phrase,card.phrase);
+      assert.equal(q.colorName,colorName(card.phrase));
+      if(mode==='vowel-color'){
+        assert.equal(q.answer,colorName(card.phrase));
+        assert(bankWords(card).includes(q.promptWord),mode+' prompt should be sheet or extra');
+        colorPrompts.add(q.promptWord);
+      }
+      if(mode==='vowel-word'){
+        assert.equal(q.prompt,colorName(card.phrase));
+        assert(!q.prompt.includes(' '),'color prompt should be one word');
+        assert(bankWords(card).includes(q.answer));
+      }
     }
   }
+  assert(colorSets.size>=3, card.word+' color distractor variety, got '+colorSets.size);
+  assert(wordSets.size>=3, card.word+' word distractor variety, got '+wordSets.size);
+  assert(sameSets.size>=3, card.word+' same-sound distractor variety, got '+sameSets.size);
+  assert(colorPrompts.size>=3, card.word+' should quiz a mix of sheet + extras, got '+[...colorPrompts]);
+  assert(colorPrompts.has(card.word), card.word+' should still appear as a prompt sometimes');
+  assert(wordAnswers.size>=3, card.word+' color→word answers should vary, got '+[...wordAnswers]);
 }
 
 console.log('VOWEL DATA OK —',CV_CARDS.length,'sheet words,',CV_COLORS.length,'chart colors,',seen.size,'extra examples');

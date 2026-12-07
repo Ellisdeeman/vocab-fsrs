@@ -9,11 +9,11 @@ Use the **Vocabulary**, **Color Vowels**, and **Word Stress** switcher in the he
 
 ## Color Vowels
 A pronunciation section based on the Color Vowel® System (Karen Taylor and Shirley Thompson). For each of 15 practice words you identify the stressed vowel sound. Multiple-choice modes:
-- **Word → color:** pick the Color Vowel (shown with a color swatch).
-- **Color → word:** pick the practice word that has that sound.
+- **Word → color:** pick the Color Vowel. Choices show a swatch and the one-word color name (Green, Wooden, Mustard, and so on). The prompt is sometimes an extra example word with that vowel, not only the sheet word.
+- **Color → word:** see the one-word color name and pick a word that has that vowel (the sheet word or another example).
 - **Same sound:** pick another word with the same Color Vowel.
 
-The **Chart** tab is a reference for all 17 Color Vowels (including AUBURN DOG and CAR STAR), with IPA, the sheet word, and extra examples. Focus on the sound, not the spelling.
+Choices are reshuffled on every review and drawn from the whole chart, including nearby sounds that are easy to confuse, so you do not see the same four options over and over. The full two-word key phrase (GREEN TEA, WOODEN HOOK, …) still appears after you answer, on the Chart tab, and when the word is spoken. CAR STAR stays on the chart only — it is not used as a color choice, because Car is not a color name. Focus on the sound, not the spelling.
 
 ## Word Stress
 A pronunciation section for marking the stressed syllable. The 10 practice words from the guide are included, plus the three examples (table, begin, banana) as bonus cards. Multiple-choice modes:

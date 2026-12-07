@@ -284,12 +284,18 @@ if(d.getElementById('mode').value!=='vowel-color')fail('default vowel mode shoul
 if(d.querySelectorAll('.opt').length!==4)fail('vowel MC should have 4 options');
 if(!d.querySelector('.swatch'))fail('color options need a swatch');
 if(!d.querySelector('.cv-tip')||!/Focus on the sound/i.test(d.querySelector('.cv-tip').textContent))fail('missing sound-not-spelling reminder');
+const vq=w.eval('vowelQ');
 const prompt=d.querySelector('#cvPrompt').textContent.replace(' 🔊','').trim();
-const card=w.eval('CV_CARDS').find(c=>c.word===prompt);
-if(!card)fail('prompt word not in sheet: '+prompt);
-console.log('vowel word→color',prompt,'→',card.phrase,'opts',[...d.querySelectorAll('.opt')].map(b=>b.textContent.trim()).join(' | '));
+if(prompt!==vq.promptWord)fail('prompt should be the quiz word, got '+prompt+' vs '+vq.promptWord);
+const card=w.eval('CV_CARDS').find(c=>c.word===vq.sheet);
+if(!card)fail('FSRS card should be a sheet word: '+vq.sheet);
+const colorOpts=[...d.querySelectorAll('.opt')].map(b=>b.textContent.replace(/^\s*\d+\s*/,'').trim());
+if(colorOpts.some(o=>/\s/.test(o)))fail('color choices should be one word, got '+colorOpts);
+if(colorOpts.some(o=>o==='CAR STAR'||o==='Star'||o==='Car'))fail('CAR STAR should not be a color choice: '+colorOpts);
+if(colorOpts.filter(o=>o===vq.answer).length!==1)fail('exactly one correct color, got '+colorOpts);
+console.log('vowel word→color',prompt,'→',vq.answer,'('+card.phrase+') opts',colorOpts.join(' | '));
 
-const wrong=[...d.querySelectorAll('.opt')].findIndex(b=>!b.textContent.includes(card.phrase));
+const wrong=colorOpts.findIndex(o=>o!==vq.answer);
 k(String(wrong+1));
 const vres=d.querySelector('.res');
 if(!vres||!vres.textContent.includes('Again'))fail('wrong color should be Again: '+(vres&&vres.textContent));
@@ -299,7 +305,7 @@ if(!d.querySelector('.cv-ipa')||!d.querySelector('.cv-ipa').textContent.includes
 if(!d.querySelector('.cv-back #spk'))fail('speak button missing after vowel answer');
 const vlog=saved();
 if(vlog.deck!=='vowels')fail('saved deck should be vowels, got '+vlog.deck);
-if(!vlog.cards[prompt]||vlog.log.slice(-1)[0].m!=='vowel-color'||vlog.log.slice(-1)[0].g!==1)fail('vowel log: '+JSON.stringify(vlog.log.slice(-1)[0]));
+if(!vlog.cards[vq.sheet]||vlog.log.slice(-1)[0].m!=='vowel-color'||vlog.log.slice(-1)[0].g!==1)fail('vowel log: '+JSON.stringify(vlog.log.slice(-1)[0]));
 if(vlog.root.decks.vocab.log.length!==vocabLog)fail('vocab log should be unchanged after vowel review');
 console.log('vowel wrong ->',vres.textContent,'| highlight',d.querySelector('mark.vow').textContent);
 
@@ -307,23 +313,33 @@ k(' ');
 // color → word
 const modeSel=d.getElementById('mode');
 modeSel.value='vowel-word';modeSel.dispatchEvent(new w.Event('change'));
-if(!d.querySelector('.cv-phrase'))fail('color→word should show the color phrase');
-const phrase=d.querySelector('#cvPrompt').textContent.trim();
-const card2=w.eval('CV_CARDS').find(c=>c.phrase===phrase);
-const wi=[...d.querySelectorAll('.opt')].findIndex(b=>b.textContent.includes(card2.word));
+const vq2=w.eval('vowelQ');
+if(!d.querySelector('.cv-phrase'))fail('color→word should show the color name');
+const colorPrompt=d.querySelector('#cvPrompt').textContent.trim();
+if(colorPrompt!==vq2.colorName)fail('color prompt should be the one-word name, got '+colorPrompt);
+if(/\s/.test(colorPrompt))fail('color prompt should be one word: '+colorPrompt);
+if(d.querySelector('#cvPrompt').textContent.includes(vq2.phrase))fail('full phrase should wait until after the answer');
+const wordOpts=[...d.querySelectorAll('.opt')].map(b=>b.textContent.replace(/^\s*\d+\s*/,'').trim());
+if(wordOpts.filter(o=>o===vq2.answer).length!==1)fail('exactly one correct word, got '+wordOpts);
+const wi=wordOpts.indexOf(vq2.answer);
 k(String(wi+1));
 if(!d.querySelector('.res').textContent.includes('Correct'))fail('correct color→word failed: '+d.querySelector('.res').textContent);
+if(!d.querySelector('.cv-back .cv-phrase')||!d.querySelector('.cv-back .cv-phrase').textContent.includes(vq2.phrase))fail('full phrase missing after color→word');
 if(saved().log.slice(-1)[0].m!=='vowel-word')fail('log mode vowel-word');
-console.log('vowel color→word',phrase,'->',card2.word,d.querySelector('.res').textContent);
+if(!saved().cards[vq2.sheet])fail('color→word should still schedule the sheet word '+vq2.sheet);
+console.log('vowel color→word',colorPrompt,'->',vq2.answer,d.querySelector('.res').textContent);
 k(' ');
 
 // same sound
 modeSel.value='vowel-same';modeSel.dispatchEvent(new w.Event('change'));
+const vq3=w.eval('vowelQ');
 const sameWord=d.querySelector('#cvPrompt').textContent.replace(' 🔊','').trim();
-const sameCard=w.eval('CV_CARDS').find(c=>c.word===sameWord);
+if(sameWord!==vq3.promptWord)fail('same-sound prompt mismatch: '+sameWord+' vs '+vq3.promptWord);
+const sameCard=w.eval('CV_CARDS').find(c=>c.word===vq3.sheet);
 const sameOpts=[...d.querySelectorAll('.opt')].map(b=>b.textContent.replace(/^\s*\d+\s*/,'').trim());
-const hits=sameOpts.filter(o=>sameCard.extras.includes(o));
-if(hits.length!==1)fail('same-sound should have exactly one right extra, got '+hits+' in '+sameOpts);
+const bank=[sameCard.word].concat(sameCard.extras);
+const hits=sameOpts.filter(o=>bank.includes(o));
+if(hits.length!==1)fail('same-sound should have exactly one right word, got '+hits+' in '+sameOpts);
 k(String(sameOpts.indexOf(hits[0])+1));
 if(!d.querySelector('.res').textContent.includes('Correct'))fail('same-sound correct failed');
 if(saved().log.slice(-1)[0].m!=='vowel-same')fail('log mode vowel-same');
